@@ -847,3 +847,10 @@ img,svg{max-width:100%}
 /* Layar ponsel: form login memakai lebar penuh. */
 @media(max-width:640px){.login-screen{grid-template-columns:1fr}.login-art{display:none}}
 .login-form a.btn{display:block;text-align:center;text-decoration:none}
+.login-mobile-brand{display:none;margin-bottom:24px}
+@media(max-width:640px){.login-mobile-brand{display:block}}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:var(--soft,#f1f3f1);border:1px solid var(--line,#e2e6e2);margin-bottom:24px}
+.auth-tab{border:0;background:transparent;color:var(--muted,#7a867d);font:inherit;font-size:.875rem;font-weight:600;padding:10px 12px;border-radius:9px;cursor:pointer;transition:background .15s,color .15s}
+.auth-tab.active{background:var(--card,#fff);color:var(--ink,#17231d);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.auth-switch{margin-top:18px;margin-bottom:0!important;text-align:center;font-size:.8125rem;color:var(--muted,#89958b)}
+.auth-link{border:0;background:none;padding:0;color:var(--accent,#2f6f5e);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}

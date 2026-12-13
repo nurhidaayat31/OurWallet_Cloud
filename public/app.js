@@ -324,21 +324,27 @@ async function boot(){
 function brand(){return `<div class="brand"><img src="/logo.svg" alt="Logo ourWallet"><span class="brand-name">our<span>Wallet</span></span></div>`;}
 function renderGoogleLogin(){
   const {pending,configured,signupOpen}=state.auth;
+  const mode=state.authMode==='signup'?'signup':'signin';
   const failed=typeof location.search==='string'&&location.search.includes('gagal=');
   const field=(label,name,attrs='')=>`<div class="field-group"><label>${label}</label><input name="${name}" ${attrs}></div>`;
+  const authTabs=`<div class="auth-tabs" role="tablist"><button type="button" class="auth-tab ${mode==='signin'?'active':''}" data-auth-mode="signin" role="tab" aria-selected="${mode==='signin'}">Sign In</button><button type="button" class="auth-tab ${mode==='signup'?'active':''}" data-auth-mode="signup" role="tab" aria-selected="${mode==='signup'}">Sign Up</button></div>`;
+  const startView=mode==='signin'
+   ?`${authTabs}<h2>Masuk ke ourWallet</h2><p>Gunakan akun Google Anda yang sudah terdaftar untuk membuka catatan keuangan keluarga.</p>${failed?'<p class="form-error">Login Google gagal. Coba lagi.</p>':''}<a class="btn btn-primary" href="/api/auth/google/start">Sign In dengan Google</a><p class="auth-switch">Belum punya akun? <button type="button" class="auth-link" data-auth-mode="signup">Sign Up di sini</button></p>`
+   :`${authTabs}<h2>Daftar ke ourWallet</h2><p>Buat ruang keluarga baru atau bergabung dengan kode undangan memakai akun Google Anda.</p>${failed?'<p class="form-error">Pendaftaran Google gagal. Coba lagi.</p>':''}<a class="btn btn-primary" href="/api/auth/google/start">Sign Up dengan Google</a><p class="auth-switch">Sudah punya akun? <button type="button" class="auth-link" data-auth-mode="signin">Sign In di sini</button></p>`;
   const content=!configured?'<h2>Login belum siap</h2><p>Pengelola perlu mengisi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET.</p>'
-   :!pending?`<h2>Masuk ke ourWallet</h2><p>Gunakan akun Google Anda. Akun baru bisa membuat atau bergabung ke keluarga.</p>${failed?'<p class="form-error">Login Google gagal. Coba lagi.</p>':''}<a class="btn btn-primary" href="/api/auth/google/start">Masuk dengan Google</a>`
+   :!pending?startView
    :`<h2>Satu langkah lagi</h2><p>${esc(pending.email)}</p>${field('Nama Anda','name',`required maxlength="70" value="${esc(pending.name)}"`)}${field('Kode undangan keluarga','inviteCode','autocomplete="off" placeholder="Isi jika diundang"')}<p>Belum punya undangan? Buat keluarga baru:</p>${field('Nama keluarga','householdName','placeholder="Keluarga kita"')}${signupOpen?'':field('Kode pendaftaran','signupCode','type="password" autocomplete="off" placeholder="Dari pengelola"')}<p class="form-error" id="login-error"></p><button class="btn btn-primary" type="submit">Lanjutkan →</button><p><a href="/api/auth/google/start">Ganti akun Google</a></p>`;
-  $('#app').innerHTML=`<div class="login-screen"><div class="login-art">${brand()}<div><h1>Lebih rapi saat dikelola bersama.</h1><p>Setiap keluarga punya catatannya sendiri.</p></div></div><div class="login-box"><div class="login-tools">${themeToggle(true)}</div><form class="login-form" id="login-form">${content}</form></div></div>`;
+  $('#app').innerHTML=`<div class="login-screen"><div class="login-art">${brand()}<div><h1>Lebih rapi saat dikelola bersama.</h1><p>Setiap keluarga punya catatannya sendiri.</p></div></div><div class="login-box"><div class="login-tools">${themeToggle(true)}</div><form class="login-form" id="login-form"><div class="login-mobile-brand">${brand()}</div>${content}</form></div></div>`;
   const themeBtn=$('#theme-toggle');if(themeBtn)themeBtn.onclick=toggleTheme;
+  $$('[data-auth-mode]').forEach(el=>el.onclick=()=>{state.authMode=el.dataset.authMode;renderGoogleLogin();});
   const form=$('#login-form');
   if(form)form.onsubmit=async e=>{
     e.preventDefault();
     if(!pending)return;
-    const button=form.querySelector('button');button.disabled=true;$('#login-error').textContent='';
+    const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;$('#login-error').textContent='';
     try{await request('/register','POST',Object.fromEntries(new FormData(form)));state.auth.pending=null;await refresh({enterApp:true});}
     catch(err){$('#login-error').textContent=err.message;}
-    finally{button.disabled=false;}
+    finally{if(button)button.disabled=false;}
   };
 }
 function renderLogin(){
