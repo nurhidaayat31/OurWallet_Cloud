@@ -39,3 +39,5 @@ Jangan menyimpan token di file yang ikut di-commit.
 ## Alur perubahan
 
 Commit, push ke `main`, lalu Cloudflare deploy otomatis.
+
+Baris ini hanya ada di branch latihan-branch.
