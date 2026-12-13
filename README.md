@@ -1,6 +1,32 @@
 # OurWallet
 
-Aplikasi pencatat keuangan rumah tangga di Cloudflare Workers dengan database Turso (mendukung multi-keluarga, Masuk dengan Google, kode undangan, setup Gmail 1-klik, dan tautan Shortcut iPhone).
+Aplikasi web untuk mengelola keuangan keluarga bersama. Suami, istri, dan anggota keluarga lain masuk dengan akun Google masing-masing, lalu mencatat ke satu ruang keluarga yang sama: saldo rekening, pemasukan, pengeluaran, budget, dan target tabungan. Antarmukanya berbahasa Indonesia dan nominalnya dalam rupiah.
+
+Berjalan di Cloudflare Workers dengan database Turso. Satu instalasi dapat dipakai banyak keluarga, dengan data yang terpisah per keluarga.
+
+## Fitur
+
+**Pencatatan**
+- Pemasukan, pengeluaran, dan transfer antar rekening, dengan saldo yang dihitung otomatis.
+- Kategori dikenali otomatis dari keterangan transaksi.
+- Koreksi saldo beserta riwayatnya.
+- Tagihan dan transaksi berulang bulanan.
+
+**Perencanaan**
+- Budget bulanan bersama, suami, atau istri, dengan kelompok primer, sekunder, saving, dan cicilan.
+- Template budget, termasuk salinan dari bulan sebelumnya.
+- Target tabungan (saving goals).
+
+**Pemantauan**
+- Ringkasan saldo dan arus kas bulan berjalan.
+- Kalender pengeluaran, pengeluaran per kategori, dan insight pola belanja.
+- Riwayat transaksi dengan filter.
+
+**Otomasi**
+- Impor notifikasi email BCA (myBCA) dan Mandiri (Livin') lewat Gmail, dengan antrean peninjauan.
+- Shortcut iPhone: catat dengan ketik atau dikte, misalnya `bensin 100rb`, atau kirim teks hasil scan struk.
+
+## Alur masuk
 
 ```
 Masuk dengan Google ─┬─ sudah terdaftar / email lama cocok ─→ dashboard
