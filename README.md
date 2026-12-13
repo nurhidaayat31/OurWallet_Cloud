@@ -35,3 +35,7 @@ Jangan menyimpan token di file yang ikut di-commit.
 - [Impor email bank lewat Gmail](PANDUAN_GMAIL_BCA.md)
 - [Shortcut iPhone](PANDUAN_SHORTCUT_IPHONE.md)
 - [Referensi format email bank](REFERENSI_EMAIL_BANK.md)
+
+## Alur perubahan
+
+Commit, push ke `main`, lalu Cloudflare deploy otomatis.
