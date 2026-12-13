@@ -2,3 +2,9 @@ node_modules/
 data/
 .dev.vars
 *.log
+
+# Jangan pernah commit kunci/token
+api turso.txt
+*turso*.txt
+.env
+.env.*
