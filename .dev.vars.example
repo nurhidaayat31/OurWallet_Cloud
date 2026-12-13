@@ -1,5 +1,12 @@
-# Set each value before using wrangler dev or deploy.
+# Salin ke .dev.vars untuk lokal. Di Cloudflare, simpan sebagai Secret. Jangan commit nilainya.
 TURSO_DATABASE_URL="libsql://your-database.turso.io"
 TURSO_AUTH_TOKEN="your-database-auth-token"
-SETUP_SECRET="replace-with-a-long-random-secret"
-SESSION_SECRET="replace-with-a-different-long-random-secret"
+SESSION_SECRET="teks-acak-panjang-minimal-24-karakter"
+GOOGLE_CLIENT_ID="xxxx.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET="rahasia-dari-google"
+# Kode yang Anda berikan kepada orang yang boleh membuat keluarga baru.
+SIGNUP_CODE="teks-acak-untuk-pendaftaran"
+# Isi "1" hanya jika siapa pun boleh membuat keluarga tanpa kode.
+# SIGNUP_OPEN="1"
+# Tautan iCloud Shortcut (lihat PANDUAN_SHORTCUT_IPHONE.md)
+SHORTCUT_URL=""

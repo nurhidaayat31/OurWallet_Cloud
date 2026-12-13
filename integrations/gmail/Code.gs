@@ -187,6 +187,8 @@ function syncBcaEmails(){
 }
 function installBcaSync(){
  var props=PropertiesService.getScriptProperties();
+ // Script yang disalin dari website sudah membawa OW_CONFIG (alamat, token, bank).
+ if(typeof OW_CONFIG!=='undefined')props.setProperties(OW_CONFIG);
  if(!props.getProperty('IMPORT_AFTER'))props.setProperty('IMPORT_AFTER',String(Math.floor(Date.now()/1000)));
  config_(props);gmailApi_('profile'); // Validate configuration and Gmail access before creating the trigger.
  uninstallBcaSync();ScriptApp.newTrigger('syncBcaEmails').timeBased().everyMinutes(5).create();

@@ -1,4 +1,6 @@
 import {readJson} from './request.js';
+import {googleEnabled,googleStart,googleProfile,pendingProfile,pendingCookie,cookie as authCookie,redirect} from './google.js';
+import {register,createInvite,revokeInvites,removeMember,findOrLinkGoogleUser} from './households.js';
 import {makeEmailApi} from './email.js';
 import {all,one,init,initFinance} from './db.js';
 import {hashPassword,checkPassword,issueToken,verifyToken} from './auth.js';
@@ -213,7 +215,34 @@ export function makeApi(db,env){
    await ready();
    if(!['GET','HEAD'].includes(method)){const origin=request.headers.get('Origin');if(origin&&origin!==url.origin)return bad('Asal permintaan tidak cocok.',403);}
    if(path==='/api/health'&&method==='GET')return json({ok:true,database:'connected'});
-   if(path==='/api/status'&&method==='GET')return json({setup:(await one(db,'SELECT COUNT(*) AS n FROM users')).n===0});
+   const passwordAuth=env.ALLOW_PASSWORD_AUTH==='1';
+   if(path==='/api/status'&&method==='GET'){
+    if(passwordAuth)return json({setup:(await one(db,'SELECT COUNT(*) AS n FROM users')).n===0});
+    const pending=googleEnabled(env)?await pendingProfile(request,env):null;
+    return json({setup:false,google:true,configured:googleEnabled(env),signupOpen:env.SIGNUP_OPEN==='1',pending:pending&&{name:pending.name,email:pending.email}});
+   }
+   if(path.startsWith('/api/auth/google/')&&method==='GET'){
+    if(!googleEnabled(env))return bad('Login Google belum dikonfigurasi.',503);
+    if(path==='/api/auth/google/start')return googleStart(request,env);
+    if(path==='/api/auth/google/callback'){
+     const {profile,error}=await googleProfile(request,env);
+     const done=authCookie(request,'ow_oauth','',0);
+     if(error)return redirect('/?gagal='+error,[done]);
+     const known=await findOrLinkGoogleUser(db,profile);
+     if(known)return redirect('/',[done,setCookie(await issueToken(known,env.SESSION_SECRET),url.protocol==='https:')]);
+     return redirect('/',[done,await pendingCookie(request,env,profile)]);
+    }
+   }
+   if(path==='/api/register'&&method==='POST'){
+    const profile=await pendingProfile(request,env);
+    if(!profile)return bad('Sesi pendaftaran habis. Tekan Masuk dengan Google lagi.',401);
+    const result=await register(db,env,profile,await body(request));
+    if(result.error)return bad(result.error,result.status);
+    const response=json({ok:true},201,{'Set-Cookie':setCookie(await issueToken(result.user,env.SESSION_SECRET),url.protocol==='https:')});
+    response.headers.append('Set-Cookie',authCookie(request,'ow_pending','',0));
+    return response;
+   }
+   if(!passwordAuth&&['/api/setup','/api/login','/api/members'].includes(path))return bad('Gunakan Masuk dengan Google dan kode undangan.',404);
    if(path==='/api/setup'&&method==='POST'){
     if(!env.SETUP_SECRET||env.SETUP_SECRET.length<16)return bad('SETUP_SECRET harus diatur minimal 16 karakter.',503);
     const data=await body(request); if(!str(data.secret,256)||data.secret!==env.SETUP_SECRET)return bad('Kode penyiapan salah.',403);
@@ -303,7 +332,7 @@ export function makeApi(db,env){
     if(result.affected!==1)return bad('Saldo rekening asal tidak mencukupi.');
     return json({transaction:tr,parsed:preview,message:`Tersimpan: ${tr.title} · ${rupiah(tr.amount)}`},201);
    }
-   if(path==='/api/shortcut/tokens'&&method==='GET')return json({tokens:await all(db,'SELECT s.id,s.name,s.account_id,a.name AS account_name,s.created_at FROM shortcut_tokens s LEFT JOIN accounts a ON a.id=s.account_id WHERE s.user_id=? ORDER BY s.created_at DESC',[user.id])});
+   if(path==='/api/shortcut/tokens'&&method==='GET')return json({installUrl:/^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}\/?$/i.test(env.SHORTCUT_URL||'')?env.SHORTCUT_URL:'',tokens:await all(db,'SELECT s.id,s.name,s.account_id,a.name AS account_name,s.created_at FROM shortcut_tokens s LEFT JOIN accounts a ON a.id=s.account_id WHERE s.user_id=? ORDER BY s.created_at DESC',[user.id])});
    if(path==='/api/shortcut/tokens'&&method==='POST'){
     const d=await body(request),name=str(d.name,60)||'iPhone',accountId=str(d.accountId,80);
     if(accountId){const shortcutAccount=await pickAccount(db,h,accountId);if(!shortcutAccount||!isBankAccount(shortcutAccount))return bad('Rekening default Shortcut harus berupa rekening bank aktif.',404);}
@@ -587,6 +616,12 @@ export function makeApi(db,env){
    if(path.startsWith('/api/transactions/')&&method==='DELETE'){
     const result=await db.exec('DELETE FROM transactions WHERE id=? AND household_id=?',[path.slice('/api/transactions/'.length),h]);
     return result.affected?json({ok:true}):bad('Transaksi tidak ditemukan.',404);
+   }
+   if(path==='/api/invites'||path.startsWith('/api/members/')){
+    if(user.role!=='owner')return bad('Hanya pemilik ruang yang dapat mengatur anggota.',403);
+    if(path==='/api/invites'&&method==='POST')return json(await createInvite(db,h),201);
+    if(path==='/api/invites'&&method==='DELETE'){await revokeInvites(db,h);return json({ok:true});}
+    if(method==='DELETE'&&path.startsWith('/api/members/'))return await removeMember(db,h,path.slice('/api/members/'.length))?json({ok:true}):bad('Anggota tidak ditemukan.',404);
    }
    if(path==='/api/members'&&method==='POST'){
     if(user.role!=='owner')return bad('Hanya pemilik ruang yang dapat menambah anggota.',403);

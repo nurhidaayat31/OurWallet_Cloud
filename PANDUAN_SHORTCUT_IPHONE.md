@@ -1,35 +1,35 @@
 # OurWallet Shortcut iPhone
 
-Versi ini mendukung tiga cara input pengeluaran dari Apple Shortcuts:
+## A. Pengelola: buat sekali saja (di iPhone)
 
-- Suara → `POST /api/shortcut/quick-expense`
-- Keyboard → `POST /api/shortcut/quick-expense`
-- Foto Struk → OCR di Shortcut → preview server → konfirmasi → `POST /api/shortcut/receipt`
+Di aplikasi **Shortcuts**, buat pintasan `OurWallet` berisi:
 
-Foto struk tidak dikirim ke OurWallet. Shortcut hanya mengirim teks hasil OCR.
+1. **Text** — kosongkan (tempat token).
+2. **Ask for Input** — Text, pertanyaan `Catat apa?` (bisa diketik atau didikte).
+3. **Get Contents of URL** — `https://ourwallet.dayatnur96.workers.dev/api/shortcut/quick-expense`
+   - Method `POST`
+   - Header `Authorization` = `Bearer ` + variabel **Text** (ada satu spasi)
+   - Request Body `JSON`, field `text` = **Provided Input**
+4. **Get Dictionary Value** — key `message`.
+5. **Show Notification** — isi dengan **Dictionary Value**.
 
-## 1. Deploy versi backend terbaru
+Lalu:
 
-Dari folder `OurWallet_Cloud`:
+- Buka info pintasan (**ⓘ**) → **Setup → Add Question** → pilih aksi **Text**, pertanyaan `Tempel token OurWallet`. Pastikan jawaban bawaannya **kosong**.
+- **Share → Copy iCloud Link**.
+- Di Cloudflare, tambahkan Secret `SHORTCUT_URL` berisi tautan itu.
 
-```bash
-npm install
-npm test
-npm run deploy
-```
+## B. Pengguna
 
-Tidak ada migrasi database baru untuk fitur foto struk.
+1. **Pengaturan → Shortcut iPhone**, pilih **rekening default**, lalu **Buat token iPhone**.
+2. Tekan **Salin token & pasang Shortcut**.
+3. **Add Shortcut**, lalu tempel token saat diminta.
 
-## 2. Token Shortcut
+Jika tidak muncul notifikasi "Tersimpan", cek rekening default dan token. Token yang hilang bisa dicabut lalu dibuat ulang.
 
-1. Masuk ke OurWallet.
-2. Buka `Pengaturan`.
-3. Pada `Shortcut iPhone`, pilih `Rekening default Shortcut`.
-4. Buat token iPhone.
-5. Salin token `ow_...` ke action `Text` di Shortcut.
-6. Simpan sebagai variable `OurWalletToken`.
+---
 
-Token hanya ditampilkan sekali.
+# Lanjutan (opsional): menu suara, keyboard, dan foto struk
 
 ## 3. Suara dan Keyboard
 

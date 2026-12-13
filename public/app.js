@@ -311,6 +311,7 @@ async function boot(){
       const status=await request('/status');
       if(typeof status?.setup!=='boolean')throw Error('Status akun belum dapat dibaca.');
       state.setup=status.setup;
+      state.auth=status.google?status:null;
       renderLogin();
     }
   }catch(error){
@@ -321,7 +322,27 @@ async function boot(){
 }
 
 function brand(){return `<div class="brand"><img src="/logo.svg" alt="Logo ourWallet"><span class="brand-name">our<span>Wallet</span></span></div>`;}
+function renderGoogleLogin(){
+  const {pending,configured,signupOpen}=state.auth;
+  const failed=typeof location.search==='string'&&location.search.includes('gagal=');
+  const field=(label,name,attrs='')=>`<div class="field-group"><label>${label}</label><input name="${name}" ${attrs}></div>`;
+  const content=!configured?'<h2>Login belum siap</h2><p>Pengelola perlu mengisi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET.</p>'
+   :!pending?`<h2>Masuk ke ourWallet</h2><p>Gunakan akun Google Anda. Akun baru bisa membuat atau bergabung ke keluarga.</p>${failed?'<p class="form-error">Login Google gagal. Coba lagi.</p>':''}<a class="btn btn-primary" href="/api/auth/google/start">Masuk dengan Google</a>`
+   :`<h2>Satu langkah lagi</h2><p>${esc(pending.email)}</p>${field('Nama Anda','name',`required maxlength="70" value="${esc(pending.name)}"`)}${field('Kode undangan keluarga','inviteCode','autocomplete="off" placeholder="Isi jika diundang"')}<p>Belum punya undangan? Buat keluarga baru:</p>${field('Nama keluarga','householdName','placeholder="Keluarga kita"')}${signupOpen?'':field('Kode pendaftaran','signupCode','type="password" autocomplete="off" placeholder="Dari pengelola"')}<p class="form-error" id="login-error"></p><button class="btn btn-primary" type="submit">Lanjutkan →</button><p><a href="/api/auth/google/start">Ganti akun Google</a></p>`;
+  $('#app').innerHTML=`<div class="login-screen"><div class="login-art">${brand()}<div><h1>Lebih rapi saat dikelola bersama.</h1><p>Setiap keluarga punya catatannya sendiri.</p></div></div><div class="login-box"><div class="login-tools">${themeToggle(true)}</div><form class="login-form" id="login-form">${content}</form></div></div>`;
+  const themeBtn=$('#theme-toggle');if(themeBtn)themeBtn.onclick=toggleTheme;
+  const form=$('#login-form');
+  if(form)form.onsubmit=async e=>{
+    e.preventDefault();
+    if(!pending)return;
+    const button=form.querySelector('button');button.disabled=true;$('#login-error').textContent='';
+    try{await request('/register','POST',Object.fromEntries(new FormData(form)));state.auth.pending=null;await refresh({enterApp:true});}
+    catch(err){$('#login-error').textContent=err.message;}
+    finally{button.disabled=false;}
+  };
+}
 function renderLogin(){
+  if(state.auth){renderGoogleLogin();return;}
   const setup=state.setup;
   $('#app').innerHTML=`<div class="login-screen"><div class="login-art">${brand()}<div><div class="eyebrow" style="color:#d9bf90">Ruang keuangan bersama</div><h1>Lebih rapi saat dikelola berdua.</h1><p>Catat pemasukan, pengeluaran, budget, tujuan, dan perpindahan saldo seluruh rekening keluarga dalam satu tempat.</p></div><div style="font-size:12px;color:#a5c6b7">OURWALLET · KEUANGAN KELUARGA</div></div><div class="login-box"><div class="login-tools">${themeToggle(true)}</div><form class="login-form" id="login-form"><div class="eyebrow">${setup?'MULAI DARI SINI':'SELAMAT DATANG KEMBALI'}</div><h2>${setup?'Buat ruang keluarga':'Masuk ke ourWallet'}</h2><p>${setup?'Siapkan akun pertama untuk keluarga Anda.':'Catatan keuangan Anda menunggu di sini.'}</p>${setup?`<div class="field-group"><label>Nama ruang keluarga</label><input name="householdName" required placeholder="Keluarga kita"></div><div class="field-group"><label>Nama Anda</label><input name="name" required placeholder="Nama lengkap"></div>`:''}<div class="field-group"><label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="nama@email.com"></div><div class="field-group"><label>Kata sandi</label><input name="password" type="password" required minlength="${setup?12:1}" autocomplete="${setup?'new-password':'current-password'}" placeholder="${setup?'Minimal 12 karakter':'Masukkan kata sandi'}"></div>${setup?`<div class="field-group"><label>Kode penyiapan</label><input name="secret" type="password" required placeholder="SETUP_SECRET dari pengelola server"></div>`:''}<p class="form-error" id="login-error"></p><p><a href="/diagnostik.html">Diagnostik</a></p><button class="btn btn-primary" type="submit">${setup?'Buat ruang dan masuk':'Masuk'} →</button></form></div></div>`;
   const themeBtn=$('#theme-toggle');if(themeBtn)themeBtn.onclick=toggleTheme;
@@ -446,7 +467,10 @@ function bindEvents(){
   const themeBtn=$('#theme-toggle');if(themeBtn)themeBtn.onclick=toggleTheme;
   const balanceToggle=$('[data-toggle-balance]');if(balanceToggle)balanceToggle.onclick=()=>{state.balanceVisible=!state.balanceVisible;render();};
   $$('button[data-font-size-option]').forEach(button=>button.onclick=()=>setFontSize(button.dataset.fontSizeOption));
-  const logout=$('#logout');if(logout)logout.onclick=async()=>{await request('/logout','POST');dataGeneration++;state.data=null;state.budget=null;state.budgetItems=[];state.goals=[];state.recurringRules=[];state.recurringInstances=[];state.featureErrors=[];state.featureFailureSignature='';state.monthLoading=false;state.setup=false;state.shortcutToken=null;state.shortcutTokens=[];state.emailToken=null;state.emailImports=[];state.emailIntegrations=[];state.emailRules=[];state.emailLoaded=false;state.emailBefore=null;state.emailHasMore=false;state.emailCounts={};state.emailStatusFilter='review';state.emailImportError='';state.transactionSection='ledger';emailLoadGeneration++;emailImportGeneration++;renderLogin();};
+  const logout=$('#logout');if(logout)logout.onclick=async()=>{await request('/logout','POST');dataGeneration++;state.data=null;state.budget=null;state.budgetItems=[];state.goals=[];state.recurringRules=[];state.recurringInstances=[];state.featureErrors=[];state.featureFailureSignature='';state.monthLoading=false;state.setup=false;state.shortcutToken=null;state.shortcutTokens=[];state.emailToken=null;state.gmailSetup=null;state.emailImports=[];state.emailIntegrations=[];state.emailRules=[];state.emailLoaded=false;state.emailBefore=null;state.emailHasMore=false;state.emailCounts={};state.emailStatusFilter='review';state.emailImportError='';state.transactionSection='ledger';emailLoadGeneration++;emailImportGeneration++;state.invite=null;if(state.auth)state.auth.pending=null;renderLogin();};
+  const makeInvite=$('#make-invite');if(makeInvite)makeInvite.onclick=async()=>{try{state.invite=await request('/invites','POST');render();}catch(err){toast(err.message);}};
+  const revoke=$('#revoke-invites');if(revoke)revoke.onclick=async()=>{try{await request('/invites','DELETE');state.invite=null;render();toast('Semua kode undangan dibatalkan.');}catch(err){toast(err.message);}};
+  $$('[data-remove-member]').forEach(el=>el.onclick=async()=>{if(!confirm('Keluarkan anggota ini? Ia tidak bisa lagi membuka catatan keluarga.'))return;try{await request('/members/'+el.dataset.removeMember,'DELETE');toast('Anggota dikeluarkan.');await refresh();}catch(err){toast(err.message);}});
   const makeShortcut=$('#make-shortcut-token');if(makeShortcut)makeShortcut.onclick=createShortcutToken;
   bindShortcutTokenEvents();
   const close=$('#close-modal');if(close)close.onclick=()=>{state.modal=null;render();};
@@ -917,11 +941,11 @@ function reportsPage(){
 function settingsPage(){
   const d=state.data,accountOptions=active().map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.holder)}</option>`).join('');
   const fontOptions=[['normal','Normal','100%'],['plus5','Default','105%'],['large115','Besar','115%']].map(([value,label,scale])=>`<button type="button" class="font-size-option ${state.fontSize===value?'active':''}" data-font-size-option="${value}" aria-pressed="${state.fontSize===value}"><span class="font-size-sample ${value}">Aa</span><b>${label}</b><small>${scale}</small></button>`).join('');
-  return pageHeading('Pengaturan keluarga','Kelola tampilan, akses, akun, dan integrasi pencatatan cepat.')+emailSettingsPage()+`<section class="card"><h2>Diagnostik OurWallet</h2><p class="muted-line">Periksa koneksi, sesi, dan masalah pada formulir.</p><a class="btn btn-soft" href="/diagnostik.html">Buka Diagnostik</a></section><section class="card appearance-card"><div class="section-title"><div><span class="mini-label">TAMPILAN APLIKASI</span><h2>Ukuran tulisan</h2></div></div><p class="muted-line">Ukuran default hanya 5% lebih besar dari tampilan awal. Pilihan disimpan pada browser/perangkat ini.</p><div class="font-size-options">${fontOptions}</div><div class="font-preview"><span>Contoh tampilan</span><b>Ringkasan keuangan keluarga</b><small>Rp18.750.000 · pemasukan, pengeluaran, dan budget</small></div></section><div class="split settings-main-split"><section class="card"><h2>Anggota keluarga</h2><p class="muted-line">Setiap anggota memakai email dan kata sandinya sendiri.</p>${d.members.map(u=>`<div class="activity-row"><span class="avatar">${esc(u.name[0].toUpperCase())}</span><div class="grow"><b>${esc(u.name)} ${u.role==='owner'?'· Pemilik':''}</b><small>${esc(u.email)}</small></div></div>`).join('')}${d.user.role==='owner'?'<button class="btn btn-soft" data-modal="member" style="margin-top:16px">＋ Tambah anggota</button>':''}</section><section class="card"><h2>Akun Anda</h2><p class="muted-line">${esc(d.user.email)}</p><button class="btn btn-plain" id="logout">Keluar dari aplikasi</button><div class="tip"><b>Privasi data</b>Seluruh catatan keluarga tersimpan di server aplikasi dan dapat dibuka anggota yang diberi akses.</div></section></div><section class="card" style="margin-top:16px"><h2>Shortcut iPhone & scan struk</h2><p class="muted-line">Shortcut memahami nama barang, makanan, brand, merchant, dan aktivitas. Contoh: <b>COSRX serum 180rb</b>, <b>nasi goreng 25rb</b>, <b>isi Pertamax 100rb</b>, <b>top up GoPay 50rb</b>, atau <b>tarik tunai 200rb</b>. Semua transaksi keluar dicatat dari rekening bank.</p><div class="field-group" style="max-width:420px"><label>Rekening default Shortcut</label><select id="shortcut-default-account"><option value="">Tanpa default</option>${accountOptions}</select></div><button class="btn btn-soft" id="make-shortcut-token" ${active().length?'':'disabled'}>Buat token iPhone</button><div id="shortcut-token-data">${shortcutTokenData()}</div></section>`;
+  return pageHeading('Pengaturan keluarga','Kelola tampilan, akses, akun, dan integrasi pencatatan cepat.')+emailSettingsPage()+`<section class="card"><h2>Diagnostik OurWallet</h2><p class="muted-line">Periksa koneksi, sesi, dan masalah pada formulir.</p><a class="btn btn-soft" href="/diagnostik.html">Buka Diagnostik</a></section><section class="card appearance-card"><div class="section-title"><div><span class="mini-label">TAMPILAN APLIKASI</span><h2>Ukuran tulisan</h2></div></div><p class="muted-line">Ukuran default hanya 5% lebih besar dari tampilan awal. Pilihan disimpan pada browser/perangkat ini.</p><div class="font-size-options">${fontOptions}</div><div class="font-preview"><span>Contoh tampilan</span><b>Ringkasan keuangan keluarga</b><small>Rp18.750.000 · pemasukan, pengeluaran, dan budget</small></div></section><div class="split settings-main-split"><section class="card"><h2>Anggota keluarga</h2><p class="muted-line">Setiap anggota masuk dengan akun Google masing-masing.</p>${d.members.map(u=>`<div class="activity-row"><span class="avatar">${esc(u.name[0].toUpperCase())}</span><div class="grow"><b>${esc(u.name)} ${u.role==='owner'?'· Pemilik':''}</b><small>${esc(u.email)}</small></div>${d.user.role==='owner'&&u.role!=='owner'?`<button type="button" class="btn btn-plain" data-remove-member="${esc(u.id)}">Keluarkan</button>`:''}</div>`).join('')}${d.user.role==='owner'?`<button class="btn btn-soft" id="make-invite" style="margin-top:16px">＋ Buat kode undangan</button> <button class="btn btn-plain" id="revoke-invites">Batalkan semua kode</button>${state.invite?`<div class="tip"><b>Kode: <span style="user-select:all">${esc(state.invite.code)}</span></b>Berlaku 24 jam, sekali pakai. Kirim hanya ke orang yang diundang.</div>`:''}`:''}</section><section class="card"><h2>Akun Anda</h2><p class="muted-line">${esc(d.user.email)}</p><button class="btn btn-plain" id="logout">Keluar dari aplikasi</button><div class="tip"><b>Privasi data</b>Seluruh catatan keluarga tersimpan di server aplikasi dan dapat dibuka anggota yang diberi akses.</div></section></div><section class="card" style="margin-top:16px"><h2>Shortcut iPhone & scan struk</h2><p class="muted-line">Shortcut memahami nama barang, makanan, brand, merchant, dan aktivitas. Contoh: <b>COSRX serum 180rb</b>, <b>nasi goreng 25rb</b>, <b>isi Pertamax 100rb</b>, <b>top up GoPay 50rb</b>, atau <b>tarik tunai 200rb</b>. Semua transaksi keluar dicatat dari rekening bank.</p><div class="field-group" style="max-width:420px"><label>Rekening default Shortcut</label><select id="shortcut-default-account"><option value="">Tanpa default</option>${accountOptions}</select></div><button class="btn btn-soft" id="make-shortcut-token" ${active().length?'':'disabled'}>Buat token iPhone</button><div id="shortcut-token-data">${shortcutTokenData()}</div></section>`;
 }
 
 function shortcutTokenData(){
-  return `${state.shortcutToken?`<div class="tip"><b>Salin sekarang, token tidak dapat ditampilkan lagi.</b><p style="overflow-wrap:anywhere;user-select:all">${esc(state.shortcutToken)}</p><button class="btn btn-plain" id="copy-shortcut-token">Salin token</button></div>`:''}${state.shortcutTokens.map(t=>`<div class="activity-row"><div class="grow"><b>${esc(t.name)}</b><small>${t.account_name?`Default: ${esc(t.account_name)} · `:''}${esc(t.created_at)}</small></div><button class="btn btn-plain" data-revoke-shortcut="${esc(t.id)}">Cabut</button></div>`).join('')}`;
+  return `${state.shortcutToken?`<div class="tip"><b>Token hanya ditampilkan sekali.</b>${state.shortcutInstallUrl?`<p><a class="btn btn-soft" id="copy-shortcut-token" href="${esc(state.shortcutInstallUrl)}" target="_blank" rel="noopener">Salin token &amp; pasang Shortcut</a></p><ol><li>Tekan <b>Add Shortcut</b> (Tambah Pintasan).</li><li>Saat diminta token, tahan kolomnya lalu <b>Paste</b>.</li></ol>`:`<p style="overflow-wrap:anywhere;user-select:all">${esc(state.shortcutToken)}</p><button class="btn btn-plain" id="copy-shortcut-token">Salin token</button>`}</div>`:''}${state.shortcutTokens.map(t=>`<div class="activity-row"><div class="grow"><b>${esc(t.name)}</b><small>${t.account_name?`Default: ${esc(t.account_name)} · `:''}${esc(t.created_at)}</small></div><button class="btn btn-plain" data-revoke-shortcut="${esc(t.id)}">Cabut</button></div>`).join('')}`;
 }
 
 const pages={Beranda:dashboard,Transaksi:transactionsPage,Rekening:accountsPage,Budget:budgetPage,Kalender:calendarPage,Goals:goalsPage,Laporan:reportsPage,Pengaturan:settingsPage};
@@ -1041,9 +1065,10 @@ function bindShortcutTokenEvents(){
   const copyShortcut=$('#copy-shortcut-token');if(copyShortcut)copyShortcut.onclick=copyShortcutToken;
   $$('[data-revoke-shortcut]').forEach(el=>el.onclick=()=>revokeShortcut(el.dataset.revokeShortcut));
 }
-async function createShortcutToken(){try{const accountId=$('#shortcut-default-account')?.value||'';const result=await request('/shortcut/tokens','POST',{name:'iPhone',accountId});state.shortcutToken=result.token;state.shortcutTokens=(await request('/shortcut/tokens')).tokens;const data=$('#shortcut-token-data');if(data){data.innerHTML=shortcutTokenData();bindShortcutTokenEvents();}}catch(e){toast(e.message);}}
+async function loadShortcutTokens(){const result=await request('/shortcut/tokens');state.shortcutInstallUrl=result.installUrl||'';return result.tokens;}
+async function createShortcutToken(){try{const accountId=$('#shortcut-default-account')?.value||'';const result=await request('/shortcut/tokens','POST',{name:'iPhone',accountId});state.shortcutToken=result.token;state.shortcutTokens=await loadShortcutTokens();const data=$('#shortcut-token-data');if(data){data.innerHTML=shortcutTokenData();bindShortcutTokenEvents();}}catch(e){toast(e.message);}}
 async function copyShortcutToken(){try{await navigator.clipboard.writeText(state.shortcutToken);toast('Token disalin. Simpan hanya di iPhone Anda.');}catch{toast('Salin token secara manual.');}}
-async function revokeShortcut(id){if(!confirm('Cabut akses Shortcut ini?'))return;try{await request('/shortcut/tokens/'+id,'DELETE');state.shortcutToken=null;state.shortcutTokens=(await request('/shortcut/tokens')).tokens;const data=$('#shortcut-token-data');if(data){data.innerHTML=shortcutTokenData();bindShortcutTokenEvents();}}catch(e){toast(e.message);}}
+async function revokeShortcut(id){if(!confirm('Cabut akses Shortcut ini?'))return;try{await request('/shortcut/tokens/'+id,'DELETE');state.shortcutToken=null;state.shortcutTokens=await loadShortcutTokens();const data=$('#shortcut-token-data');if(data){data.innerHTML=shortcutTokenData();bindShortcutTokenEvents();}}catch(e){toast(e.message);}}
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){activeNativePicker=null;if(state.modal){state.modal=null;render();}}});
 function refreshVisiblePage(){
@@ -1063,7 +1088,7 @@ async function populateSettings(){
  ]);
  if(state.data?.user.id!==userId)return;
  const [email,shortcut]=results;
- if(shortcut.status==='fulfilled')state.shortcutTokens=shortcut.value.tokens;
+ if(shortcut.status==='fulfilled'){state.shortcutTokens=shortcut.value.tokens;state.shortcutInstallUrl=shortcut.value.installUrl||'';}
  if(state.view!=='Pengaturan')return;
  const emailData=$('#email-settings-data'),shortcutData=$('#shortcut-token-data');
  if(emailData?.isConnected&&email.status==='fulfilled'&&email.value
@@ -1116,8 +1141,20 @@ function emailSettingsPage(){
 function emailAccountOptions(){
  return active().filter(a=>a.kind==='Rekening bank').map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.holder)}</option>`).join('');
 }
+// Disiapkan saat token dibuat agar tombol salin bisa langsung menulis ke clipboard.
+async function gmailSetupFiles(){
+ return Promise.all(['/gmail/Code.gs.txt','/gmail/appsscript.json'].map(async path=>{const response=await fetch(path,{cache:'no-store'});if(!response.ok)throw Error('Script belum bisa dimuat. Coba lagi.');return response.text();}));
+}
+function gmailSetupFor([code,manifest],token,provider){
+ const config={OURWALLET_URL:location.origin,OURWALLET_TOKEN:token,OURWALLET_BANK:provider==='mandiri'?'mandiri':'bca'};
+ return {script:`// Berisi token rahasia Anda. Jangan dibagikan.\nvar OW_CONFIG=${JSON.stringify(config)};\n\n${code}`,manifest};
+}
+function gmailSetupSteps(){
+ if(!state.gmailSetup)return '';
+ return `<p>Lebih mudah di laptop, pakai akun Gmail penerima email bank.</p><ol><li><a class="btn btn-soft" id="gmail-copy-script" href="https://script.new" target="_blank" rel="noopener">Salin script &amp; buka Apps Script</a><br>Hapus isi Code.gs, tempel, lalu simpan.</li><li><button type="button" class="btn btn-soft" id="gmail-copy-manifest">Salin appsscript.json</button><br>Di Project Settings, centang "Show appsscript.json", lalu ganti isinya dan simpan.</li><li>Di Editor, pilih fungsi <b>installBcaSync</b>, tekan <b>Run</b>, lalu izinkan.</li></ol>`;
+}
 function emailSettingsData(){
- return `${state.emailToken?`<div class="tip"><b>Salin token sekarang untuk Script Properties: OURWALLET_TOKEN</b><p class="email-token">${esc(state.emailToken)}</p><button type="button" class="btn btn-plain" id="email-copy-token">Salin token</button><button type="button" class="btn btn-plain" id="email-hide-token">Sembunyikan token</button></div>`:''}
+ return `${state.emailToken?`<div class="tip"><b>Integrasi dibuat. Pasang sekarang, tombol ini hanya tersedia sekali.</b>${gmailSetupSteps()}<button type="button" class="btn btn-plain" id="email-hide-token">Selesai, sembunyikan</button></div>`:''}
  ${state.emailIntegrations.map(i=>`<div class="activity-row"><div class="grow"><b>${esc(i.account_name||'Rekening tidak tersedia')} · ${i.provider==='mandiri'?'Livin’':'BCA'} · ${esc(i.account_mask)}</b><small>${i.revoked?'Token dicabut':i.active?'Aktif':'Dijeda'} · ${i.mode==='auto'?'Otomatis':'Tinjau dahulu'}</small>${emailSyncHealth(i)}</div>${!i.revoked?`<button type="button" class="btn btn-plain" data-email-toggle="${esc(i.id)}">${i.active?'Jeda':'Aktifkan'}</button><button type="button" class="btn btn-plain" data-email-mode="${esc(i.id)}">${i.mode==='auto'?'Ubah ke tinjau':'Ubah ke otomatis'}</button><button type="button" class="btn btn-plain" data-email-recipient="${esc(i.id)}" aria-pressed="${!!i.show_recipient}">${i.show_recipient?'Sembunyikan penerima di judul':'Tampilkan penerima di judul'}</button><button type="button" class="btn btn-plain" data-email-revoke="${esc(i.id)}">Cabut token</button>`:''}</div>`).join('')}
  <section class="email-rules"><h3>Aturan Otomasi</h3>
  ${state.emailRules.length?state.emailRules.map(rule=>`<div class="activity-row"><div class="grow"><b>${esc(rule.title)} · ${esc(rule.category)}</b><small>${esc(rule.match_label)} · ${esc(rule.account_name||'Rekening tidak tersedia')} · ${rule.max_amount?'Batas '+rupiah(rule.max_amount)+' · ':''}${rule.active&&rule.mode==='auto'?'Otomatis':'Menunggu mode otomatis'}</small></div><button type="button" class="btn btn-plain" data-email-delete-rule="${esc(rule.id)}">Hapus aturan</button></div>`).join(''):'<p class="muted-line">Saat meninjau email QRIS, Virtual Account, atau transfer BCA yang cocok, simpan keterangan dan kategori untuk transaksi berikutnya.</p>'}
@@ -1169,11 +1206,13 @@ function renderEmailImportData(){
 }
 function bindEmailEvents(){
  const action=fn=>async e=>{e?.preventDefault();const target=e?.currentTarget;const buttons=target?.tagName==='FORM'?[...target.querySelectorAll('button:not([type]), button[type=submit]')]:target?[target]:[];const enabled=buttons.filter(button=>!button.disabled);enabled.forEach(button=>button.disabled=true);try{await fn(e);}catch(err){toast(err.message);}finally{enabled.forEach(button=>button.disabled=false);}};
- const form=$('#email-integration-form');if(form)form.onsubmit=action(async()=>{const d=Object.fromEntries(new FormData(form));const result=await request('/email/integrations','POST',d);state.emailToken=result.token;if(form.isConnected)form.reset();renderEmailSettingsData();if(await loadEmailSettings())renderEmailSettingsData();});
+ const form=$('#email-integration-form');if(form)form.onsubmit=action(async()=>{const d=Object.fromEntries(new FormData(form));const files=await gmailSetupFiles();const result=await request('/email/integrations','POST',d);state.gmailSetup=gmailSetupFor(files,result.token,d.provider);state.emailToken=result.token;if(form.isConnected)form.reset();renderEmailSettingsData();if(await loadEmailSettings())renderEmailSettingsData();});
  const filter=$('#email-status-filter');if(filter)filter.onchange=action(async()=>{await refreshEmailImports({filter:filter.value});});
  const reload=$('#email-reload');if(reload)reload.onclick=action(()=>refreshEmailImports());
  const more=$('#email-more');if(more)more.onclick=action(()=>refreshEmailImports({append:true}));
- const copy=$('#email-copy-token');if(copy)copy.onclick=action(async()=>{await navigator.clipboard.writeText(state.emailToken);toast('Token disalin.');});
+ for(const [selector,key,message] of [['#gmail-copy-script','script','Script disalin. Tempel di Code.gs.'],['#gmail-copy-manifest','manifest','Manifest disalin. Tempel di appsscript.json.']]){
+  const button=$(selector);if(button)button.onclick=()=>{navigator.clipboard.writeText(state.gmailSetup[key]).then(()=>toast(message),()=>toast('Gagal menyalin. Coba tekan lagi.'));};
+ }
  const hide=$('#email-hide-token');if(hide)hide.onclick=()=>{state.emailToken=null;renderEmailSettingsData();};
  $$('[data-email-toggle],[data-email-mode],[data-email-revoke],[data-email-recipient]').forEach(el=>el.onclick=action(async()=>{
   const id=el.dataset.emailToggle||el.dataset.emailMode||el.dataset.emailRevoke||el.dataset.emailRecipient,i=state.emailIntegrations.find(x=>x.id===id);if(!i)return;

@@ -13,7 +13,7 @@ Total Bayar : IDR 82,100.00
 Nomor Referensi : TEST-REF-000001`;
 const base={messageId:'abcdef0123456789',sender:'bca@bca.co.id',subject:'Internet Transaction Journal',text:sample,authenticated:true};
 async function setup(mode='review',openingBalance=1000000){
- const database=new DatabaseSync(':memory:');const db=localAdapter(database),api=makeApi(db,{SESSION_SECRET:'a-strong-session-secret-for-tests',SETUP_SECRET:'a-test-bootstrap-secret'});let cookie;
+ const database=new DatabaseSync(':memory:');const db=localAdapter(database),api=makeApi(db,{ALLOW_PASSWORD_AUTH:'1',SESSION_SECRET:'a-strong-session-secret-for-tests',SETUP_SECRET:'a-test-bootstrap-secret'});let cookie;
  async function call(path,method='GET',data,token){const r=await api(new Request('https://example.com/api'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{Cookie:cookie||''})},body:data?JSON.stringify(data):undefined}));const c=r.headers.get('set-cookie');if(c)cookie=c.split(';')[0];return {status:r.status,data:await r.json()};}
  await call('/setup','POST',{secret:'a-test-bootstrap-secret',name:'Owner',email:'owner@example.com',password:'password-test-123456'});
  await call('/accounts','POST',{name:'BCA',holder:'Owner',kind:'Rekening bank',openingBalance});

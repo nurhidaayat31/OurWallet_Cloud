@@ -6,7 +6,7 @@ import {makeApi} from '../src/api.js';
 import {init,initFinance} from '../src/db.js';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-const env={SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'};
+const env={ALLOW_PASSWORD_AUTH:'1',SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'};
 async function fixture(){
  const database=new DatabaseSync(':memory:'),db=localAdapter(database);let api=makeApi(db,env),cookie='';
  const call=async(path,method='GET',body)=>{const r=await api(new Request('http://localhost/api'+path,{method,headers:{Cookie:cookie},body:body?JSON.stringify(body):undefined}));return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};};

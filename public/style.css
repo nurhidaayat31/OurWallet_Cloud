@@ -843,3 +843,7 @@ img,svg{max-width:100%}
 .email-transfer-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:10px 0;font-size:.8rem}
 .email-transfer-details dt{color:var(--muted)}
 .email-transfer-details dd{margin:0;overflow-wrap:anywhere}
+
+/* Layar ponsel: form login memakai lebar penuh. */
+@media(max-width:640px){.login-screen{grid-template-columns:1fr}.login-art{display:none}}
+.login-form a.btn{display:block;text-align:center;text-decoration:none}

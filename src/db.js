@@ -38,6 +38,9 @@ export async function init(db) {
  await db.exec(`UPDATE transactions SET member_id=(SELECT u.id FROM users u WHERE u.household_id=transactions.household_id AND lower(u.name)=lower(transactions.person) LIMIT 1) WHERE member_id IS NULL AND person<>'__family__'`);
  await db.exec(`UPDATE transactions SET updated_at=created_at WHERE updated_at='' OR updated_at IS NULL`);
  await db.exec('CREATE INDEX IF NOT EXISTS idx_transactions_member ON transactions(household_id, member_id, occurred_on)');
+ await addColumn(db,'users','google_sub','TEXT');
+ await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub)');
+ await db.exec('CREATE TABLE IF NOT EXISTS invites (code_hash TEXT PRIMARY KEY,household_id TEXT NOT NULL,expires_at TEXT NOT NULL,used_by TEXT)');
 }
 
 // Migrasi tiap modul dipisahkan agar tabel lama Goals/Kalender tidak memblokir Budget.

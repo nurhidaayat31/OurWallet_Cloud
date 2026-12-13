@@ -5,7 +5,7 @@ import {localAdapter} from './local-adapter.js';
 import {makeApi} from '../src/api.js';
 
 test('two members share accounts and transfer balances safely in both directions',async()=>{
- const database=new DatabaseSync(':memory:');const api=makeApi(localAdapter(database),{SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
+ const database=new DatabaseSync(':memory:');const api=makeApi(localAdapter(database),{ALLOW_PASSWORD_AUTH:'1',SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
  let cookie='';
  async function call(path,method='GET',data,overrideCookie){const req=new Request('http://localhost/api'+path,{method,headers:{...(overrideCookie||cookie?{Cookie:overrideCookie||cookie}:{})},body:data?JSON.stringify(data):undefined});const response=await api(req);return {status:response.status,body:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};}
  let response=await call('/setup','POST',{secret:'a-long-test-bootstrap-secret',householdName:'Keluarga',name:'Suami',email:'suami@example.com',password:'password-yang-kuat-123'});assert.equal(response.status,201);cookie=response.cookie;

@@ -6,7 +6,7 @@ import {makeApi} from '../src/api.js';
 
 test('web categorization endpoint returns smart category for manual transaction form',async()=>{
   const database=new DatabaseSync(':memory:');
-  const api=makeApi(localAdapter(database),{SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
+  const api=makeApi(localAdapter(database),{ALLOW_PASSWORD_AUTH:'1',SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
   let cookie='';
   const call=async(path,method='GET',data)=>{
     const response=await api(new Request('https://example.com/api'+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined}));

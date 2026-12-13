@@ -7,7 +7,7 @@ import {init,initFinance} from '../src/db.js';
 
 function harness(){
  const database=new DatabaseSync(':memory:');
- const api=makeApi(localAdapter(database),{SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
+ const api=makeApi(localAdapter(database),{ALLOW_PASSWORD_AUTH:'1',SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
  let cookie='';
  const call=async(path,method='GET',data)=>{
   const req=new Request('http://localhost/api'+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{})},body:data!==undefined?JSON.stringify(data):undefined});

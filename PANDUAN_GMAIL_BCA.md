@@ -64,7 +64,7 @@ Untuk produk baru seperti top-up DANA via Virtual Account, simpan aturan dari em
 ## 1. Deploy aplikasi
 
 1. Ekstrak paket dan jalankan `npm install` pada folder proyek.
-2. Pertahankan konfigurasi Cloudflare/Turso dan secrets dari deployment Anda: `SESSION_SECRET`, `SETUP_SECRET`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`. Tidak ada secret baru yang perlu dimasukkan ke kode frontend.
+2. Pertahankan konfigurasi Cloudflare/Turso dan secrets dari deployment Anda: `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`. Tidak ada secret baru yang perlu dimasukkan ke kode frontend.
 3. Jalankan `npm test`, lalu `npm run deploy` melalui lingkungan deployment Anda.
 4. Buka aplikasi dan muat ulang halaman. Versi aset adalah 2.20.15. Tabel integrasi email dibuat secara tambahan saat fitur pertama diakses; tabel transaksi lama tetap digunakan.
 
@@ -86,26 +86,14 @@ Jika rekening Anda dan pasangan menerima notifikasi di Gmail yang berbeda, buat 
 
 ## 3. Pasang Apps Script di Gmail
 
-1. Masuk dengan akun Google tempat email bank diterima, kemudian buka https://script.google.com/create.
-2. Beri nama proyek **OurWallet BCA Gmail**.
-3. Ganti isi `Code.gs` dengan file `integrations/gmail/Code.gs` dari paket ini.
-4. Di **Project Settings**, aktifkan penampilan berkas manifest `appsscript.json`. Ganti isinya dengan `integrations/gmail/appsscript.json` dari paket ini, lalu simpan.
-5. Di **Editor → Services → +**, pilih **Gmail API** lalu **Add**. Bila memakai Google Cloud project kustom, aktifkan Gmail API juga di Cloud project tersebut.
-6. Di **Project Settings → Script Properties**, tambahkan:
+Lakukan di laptop, masuk dengan akun Google penerima email bank. Alamat, token, dan bank sudah tertanam di script.
 
-| Property | Nilai |
-| --- | --- |
-| `OURWALLET_URL` | Alamat HTTPS aplikasi Anda, tanpa `/api` dan tanpa parameter URL |
-| `OURWALLET_TOKEN` | Token dari integrasi bank yang dipilih, diawali `owe_` |
-| `OURWALLET_BANK` | Biarkan kosong untuk BCA. Untuk proyek Livin’, isi `mandiri`. |
+1. Setelah membuat integrasi, tekan **Salin script & buka Apps Script**. Hapus isi `Code.gs`, tempel, simpan.
+2. Di **Project Settings**, centang **Show "appsscript.json" manifest file in editor**.
+3. Tekan **Salin appsscript.json** di website, ganti isi `appsscript.json`, simpan.
+4. Buka `Code.gs`, pilih **installBcaSync**, tekan **Run**, lalu izinkan.
 
-Untuk Livin’, buat proyek Apps Script terpisah dan gunakan `Code.gs` dari paket ini. Untuk integrasi yang sudah aktif, ganti `Code.gs` di proyek yang sama. Simpan dan jalankan `syncBcaEmails` sekali. Pemicu, properti, manifest, dan token yang sudah dipasang dapat digunakan kembali.
-
-7. Jalankan fungsi **installBcaSync**, lalu tinjau dan setujui izin pada akun Gmail Anda. Script memerlukan izin Gmail untuk membaca pesan dan menambahkan label, akses ke URL aplikasi, serta pembuatan pemicu terjadwal. Izin Gmail ini berlaku pada mailbox; kode membatasi pencarian ke notifikasi bank yang dipilih dan tidak berisi operasi mengirim atau menghapus email.
-8. Fungsi pemasangan membuat jadwal setiap 5 menit. Ini polling berkala, sehingga pencatatan tidak selalu langsung saat email tiba. Jadwal juga bergantung pada ketersediaan dan kuota Apps Script akun Anda.
-9. Jalankan **syncBcaEmails** sekali untuk memeriksa koneksi. Lihat **Executions** bila terjadi error. Script ini tidak perlu dipublikasikan sebagai Web App.
-
-Secara default, hanya email yang diterima setelah pemasangan yang dicari. Script menambahkan property `IMPORT_AFTER` berupa epoch detik saat pemasangan. Email lama tidak langsung diimpor sehingga saldo yang sudah Anda catat tidak berubah tanpa peninjauan.
+Izin Gmail berlaku pada seluruh mailbox; kode membatasi pencarian ke notifikasi bank yang dipilih. Email diperiksa setiap 5 menit. Untuk bank kedua, buat integrasi dan proyek Apps Script terpisah. Jika tombol sudah hilang sebelum dipasang, cabut token lalu buat integrasi baru.
 
 ## 4. Uji dan aktifkan otomatis
 

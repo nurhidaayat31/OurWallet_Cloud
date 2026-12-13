@@ -6,7 +6,7 @@ import {makeApi} from '../src/api.js';
 
 test('couple budget stores separate category budgets for two household members',async()=>{
  const database=new DatabaseSync(':memory:');
- const api=makeApi(localAdapter(database),{SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
+ const api=makeApi(localAdapter(database),{ALLOW_PASSWORD_AUTH:'1',SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
  let cookie='';
  async function call(path,method='GET',data){
   const req=new Request('http://localhost/api'+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined});
