@@ -22,8 +22,10 @@ export async function register(db,env,profile,data){
   if(claimed.affected!==1)return {error:'Kode undangan salah, sudah dipakai, atau kedaluwarsa.',status:403};
   householdId=(await one(db,'SELECT household_id FROM invites WHERE code_hash=?',[codeHash])).household_id;role='member';
  }else{
-  // Tanpa SIGNUP_CODE dan tanpa SIGNUP_OPEN=1, keluarga baru tidak bisa dibuat.
-  if(env.SIGNUP_OPEN!=='1'&&(!env.SIGNUP_CODE||String(data.signupCode||'')!==env.SIGNUP_CODE))return {error:'Kode pendaftaran salah.',status:403};
+  // Jika SIGNUP_CODE atau SIGNUP_OPEN=1 tidak diset, izinkan buat ruang keluarga baru secara default
+  // (tetap validasi jika SIGNUP_CODE memang diisi oleh pengelola).
+  const hasSignupCode=Boolean(String(env.SIGNUP_CODE||'').trim());
+  if(env.SIGNUP_OPEN!=='1'&&hasSignupCode&&String(data.signupCode||'').trim()!==String(env.SIGNUP_CODE||'').trim())return {error:'Kode pendaftaran salah.',status:403};
   householdId=crypto.randomUUID();role='owner';
   await db.exec('INSERT INTO households (id,name,created_at) VALUES (?,?,?)',[householdId,String(data.householdName||'').trim().slice(0,80)||'Keluarga kita',ts]);
  }
