@@ -39,3 +39,4 @@ Jangan menyimpan token di file yang ikut di-commit.
 ## Alur perubahan
 
 Commit, push ke `main`, lalu Cloudflare deploy otomatis.
+tes baru lagi, untuk pemahaman lebih lanjut
