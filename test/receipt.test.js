@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {localAdapter} from './local-adapter.js';
+import {makeApi} from '../src/api.js';
+
+test('receipt Shortcut previews a high-confidence total before saving and rejects ambiguous receipts',async()=>{
+ const database=new DatabaseSync(':memory:');
+ const api=makeApi(localAdapter(database),{SESSION_SECRET:'a-long-test-session-secret-for-signatures',SETUP_SECRET:'a-long-test-bootstrap-secret'});
+ let cookie='';
+ async function call(path,method='GET',data,headers={}){
+  const response=await api(new Request('https://example.com/api'+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...headers},body:data?JSON.stringify(data):undefined}));
+  return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};
+ }
+ const setup=await call('/setup','POST',{secret:'a-long-test-bootstrap-secret',name:'User',email:'a@example.com',password:'password-yang-kuat-123'});cookie=setup.cookie;
+ assert.equal((await call('/accounts','POST',{name:'BCA',holder:'User',kind:'Bank',openingBalance:100000})).status,201);
+ const accountId=(await call('/state')).data.accounts[0].id;
+ const tokenResponse=await call('/shortcut/tokens','POST',{name:'iPhone',accountId});
+ assert.equal(tokenResponse.status,201);
+ const bearer={Authorization:`Bearer ${tokenResponse.data.token}`};
+ cookie='';
+ const receipt=`INDOMARET\nJl. Contoh 1\nSUSU 18.500\nROTI 12.000\nAIR MINERAL 6.500\nSUBTOTAL 37.000\nTOTAL 37.000\nTUNAI 50.000\nKEMBALI 13.000\n26/09/2026 10:20`;
+ const preview=await call('/shortcut/receipt/preview','POST',{text:receipt},bearer);
+ assert.equal(preview.status,200);
+ assert.equal(preview.data.preview.amount,37000);
+ assert.equal(preview.data.preview.title,'INDOMARET');
+ assert.equal(preview.data.preview.category,'Groceries');
+ assert.equal(preview.data.preview.date,'2026-09-26');
+ assert.equal(preview.data.preview.account,'BCA');
+ assert.equal(preview.data.preview.confidence,'high');
+ assert.match(preview.data.message,/Rp37\.000/);
+ assert.equal((await call('/shortcut/receipt','POST',{text:receipt},bearer)).status,400);
+ const saved=await call('/shortcut/receipt','POST',{text:receipt,confirm:true},bearer);
+ assert.equal(saved.status,201);
+ assert.equal(saved.data.transaction.amount,37000);
+ assert.equal(saved.data.transaction.note,'Dipindai dari struk lewat Shortcut · BCA');
+ const ambiguous=await call('/shortcut/receipt/preview','POST',{text:'TOKO ABC\nTOTAL 37.000\nTOTAL 42.000'},bearer);
+ assert.equal(ambiguous.status,422);
+ assert.match(ambiguous.data.error,/ambigu/i);
+ const missing=await call('/shortcut/receipt/preview','POST',{text:'TOKO ABC\nSUSU 18.500\nTUNAI 50.000'},bearer);
+ assert.equal(missing.status,422);
+ const grand=await call('/shortcut/receipt/preview','POST',{text:'TOKO ABC\nTOTAL 37.000\nGRAND TOTAL\n40.000'},bearer);
+ assert.equal(grand.status,200);
+ assert.equal(grand.data.preview.amount,40000);
+ const twoAmounts=await call('/shortcut/receipt/preview','POST',{text:'TOKO ABC\nTOTAL Rp37.000 Rp40.000'},bearer);
+ assert.equal(twoAmounts.status,422);
+ const uncertainDate=await call('/shortcut/receipt/preview','POST',{text:'TOKO ABC\nTOTAL Rp37.000'},bearer);
+ assert.equal(uncertainDate.status,200);
+ assert.equal(uncertainDate.data.preview.confidence,'medium');
+ assert.match(uncertainDate.data.message,/tanggal/i);
+ const login=await call('/login','POST',{email:'a@example.com',password:'password-yang-kuat-123'});cookie=login.cookie;
+ const state=await call('/state');
+ assert.equal(state.data.transactions.length,1);
+ assert.equal(state.data.accounts[0].balance,63000);
+ database.close();
+});

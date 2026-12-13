@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Diagnostik | OurWallet</title>
+  <link rel="stylesheet" href="/diagnostik.css?v=2.20.15">
+  <script type="module" src="/diagnostik.js?v=2.20.15"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="/">← Kembali ke OurWallet</a>
+      <h1>Diagnostik OurWallet</h1>
+      <p>Periksa versi web app, koneksi server, sesi login, dan integrasi Gmail bank.</p>
+    </header>
+    <section aria-labelledby="connection-title">
+      <h2 id="connection-title">Pemeriksaan otomatis</h2>
+      <div class="actions">
+        <button id="run" type="button">Periksa ulang</button>
+        <button id="copy" type="button" class="secondary" disabled>Salin laporan</button>
+      </div>
+      <p id="progress" role="status">Menyiapkan pemeriksaan…</p>
+      <ul id="results" aria-label="Hasil pemeriksaan"></ul>
+      <details id="report-details" hidden>
+        <summary>Lihat laporan teks</summary>
+        <pre id="report"></pre>
+      </details>
+    </section>
+    <section aria-labelledby="input-title">
+      <h2 id="input-title">Uji input dan dropdown</h2>
+      <p>Coba ketik dan pilih opsi di halaman ini. Untuk merekam gangguan di halaman utama, buka OurWallet dengan rekaman aktif, ulangi masalah, lalu kembali lewat tautan <strong>Diagnostik</strong>.</p>
+      <div class="controls">
+        <label>Kolom uji <input id="test-input" type="text" autocomplete="off" placeholder="Ketik teks uji"></label>
+        <label>Dropdown uji
+          <select id="test-select">
+            <option value="">Pilih opsi</option>
+            <option value="one">Pilihan pertama</option>
+            <option value="two">Pilihan kedua</option>
+          </select>
+        </label>
+      </div>
+      <p id="input-status" role="status">Menunggu interaksi.</p>
+      <div class="actions">
+        <a id="start-trace" href="/?debug=1">Buka OurWallet dan rekam</a>
+        <button id="clear" type="button" class="secondary">Hapus rekaman</button>
+      </div>
+      <p class="muted">Laporan memuat status, durasi, kode referensi, dan kejadian fokus. Teks yang diketik, cookie, token, dan isi transaksi tidak disalin.</p>
+    </section>
+  </main>
+</body>
+</html>
