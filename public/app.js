@@ -55,7 +55,7 @@ const state = {
   calendarDate:today(),
   modal:null,
   setup:false,
-  transactionSection:'ledger',emailImportError:'',emailIntegrations:[],emailImports:[],emailRules:[],emailToken:null,emailLoaded:false,emailBefore:null,emailHasMore:false,emailStatusFilter:'review',emailCounts:{},
+  transactionSection:'ledger',emailImportError:'',emailIntegrations:[],emailReviewIntegrationIds:null,emailImports:[],emailRules:[],emailToken:null,emailLoaded:false,emailBefore:null,emailHasMore:false,emailStatusFilter:'',emailCounts:{},
   shortcutToken:null,
   shortcutTokens:[],
   theme:initialTheme,
@@ -473,7 +473,7 @@ function bindEvents(){
   const themeBtn=$('#theme-toggle');if(themeBtn)themeBtn.onclick=toggleTheme;
   const balanceToggle=$('[data-toggle-balance]');if(balanceToggle)balanceToggle.onclick=()=>{state.balanceVisible=!state.balanceVisible;render();};
   $$('button[data-font-size-option]').forEach(button=>button.onclick=()=>setFontSize(button.dataset.fontSizeOption));
-  const logout=$('#logout');if(logout)logout.onclick=async()=>{await request('/logout','POST');dataGeneration++;state.data=null;state.budget=null;state.budgetItems=[];state.goals=[];state.recurringRules=[];state.recurringInstances=[];state.featureErrors=[];state.featureFailureSignature='';state.monthLoading=false;state.setup=false;state.shortcutToken=null;state.shortcutTokens=[];state.emailToken=null;state.gmailSetup=null;state.emailImports=[];state.emailIntegrations=[];state.emailRules=[];state.emailLoaded=false;state.emailBefore=null;state.emailHasMore=false;state.emailCounts={};state.emailStatusFilter='review';state.emailImportError='';state.transactionSection='ledger';emailLoadGeneration++;emailImportGeneration++;state.invite=null;state.authMode='signin';try{const status=await request('/status');state.setup=Boolean(status?.setup);state.auth=status?.google?{...status,pending:null}:null;}catch{location.reload();return;}renderLogin();};
+  const logout=$('#logout');if(logout)logout.onclick=async()=>{await request('/logout','POST');dataGeneration++;state.data=null;state.budget=null;state.budgetItems=[];state.goals=[];state.recurringRules=[];state.recurringInstances=[];state.featureErrors=[];state.featureFailureSignature='';state.monthLoading=false;state.setup=false;state.shortcutToken=null;state.shortcutTokens=[];state.emailToken=null;state.gmailSetup=null;state.emailImports=[];state.emailIntegrations=[];state.emailReviewIntegrationIds=null;state.emailRules=[];state.emailLoaded=false;state.emailBefore=null;state.emailHasMore=false;state.emailCounts={};state.emailStatusFilter='';state.emailImportError='';state.transactionSection='ledger';emailLoadGeneration++;emailImportGeneration++;state.invite=null;state.authMode='signin';try{const status=await request('/status');state.setup=Boolean(status?.setup);state.auth=status?.google?{...status,pending:null}:null;}catch{location.reload();return;}renderLogin();};
   const makeInvite=$('#make-invite');if(makeInvite)makeInvite.onclick=async()=>{try{state.invite=await request('/invites','POST');render();}catch(err){toast(err.message);}};
   const revoke=$('#revoke-invites');if(revoke)revoke.onclick=async()=>{try{await request('/invites','DELETE');state.invite=null;render();toast('Semua kode undangan dibatalkan.');}catch(err){toast(err.message);}};
   $$('[data-remove-member]').forEach(el=>el.onclick=async()=>{if(!confirm('Keluarkan anggota ini? Ia tidak bisa lagi membuka catatan keluarga.'))return;try{await request('/members/'+el.dataset.removeMember,'DELETE');toast('Anggota dikeluarkan.');await refresh();}catch(err){toast(err.message);}});
@@ -1112,6 +1112,7 @@ async function loadEmailSettings(){
  const [integrations,rules]=await Promise.all([request('/email/integrations'),request('/email/rules')]);
  if(generation!==emailLoadGeneration||state.data?.user.id!==userId)return false;
  state.emailIntegrations=integrations.integrations;
+ state.emailReviewIntegrationIds=(integrations.integrations||[]).filter(i=>!i.revoked&&i.active&&i.mode!=='auto').map(i=>i.id);
  state.emailRules=rules.rules||[];
  return true;
 }
@@ -1127,6 +1128,7 @@ async function refreshEmailImports({append=false,filter=state.emailStatusFilter}
   state.emailStatusFilter=filter;
   state.emailImports=append?[...state.emailImports,...data.imports]:data.imports;
   state.emailCounts=data.counts||{};
+  if(Array.isArray(data.reviewIntegrationIds))state.emailReviewIntegrationIds=data.reviewIntegrationIds;
   state.emailBefore=data.nextCursor;
   state.emailHasMore=data.hasMore;
   state.emailLoaded=true;
@@ -1139,9 +1141,9 @@ async function refreshEmailImports({append=false,filter=state.emailStatusFilter}
 }
 function emailSettingsPage(){
  const options=emailAccountOptions();
- return `<section class="card email-settings"><h2>Otomasi Gmail · Bank</h2><p class="muted-line">Notifikasi myBCA dan Livin’ yang lolos pemeriksaan dapat langsung dicatat. Transfer keluar dicatat sebagai pengeluaran dalam mode otomatis.</p>
+ return `<section class="card email-settings"><h2>Otomasi Gmail · Bank</h2><p class="muted-line">Notifikasi myBCA, Debit Online BCA, dan Livin’ yang lolos pemeriksaan langsung dicatat otomatis ke Riwayat Transaksi.</p>
  <button type="button" class="btn btn-soft" data-view="Transaksi" data-transaction-section="email">Lihat antrean peninjauan</button>
- <form id="email-integration-form" class="email-form"><div class="field-group"><label for="email-provider">Bank pengirim</label><select id="email-provider" name="provider"><option value="bca">BCA (myBCA)</option><option value="mandiri">Mandiri (Livin’)</option></select></div><div class="field-group"><label for="email-account">Rekening di OurWallet</label><select id="email-account" name="accountId" required>${options}</select></div><div class="field-group"><label for="email-mask">Nomor rekening tersamar</label><input id="email-mask" name="accountMask" placeholder="Contoh: 1234****56" required autocomplete="off"><small>BCA: 1234****56 atau 1234xxxx56. Livin’: ****1234.</small></div><div class="field-group"><label for="email-mode">Mode pencatatan</label><select id="email-mode" name="mode"><option value="review">Tinjau semua dahulu</option><option value="auto">Otomatis untuk pengeluaran yang didukung</option></select></div><button class="btn btn-soft" ${options?'':'disabled'}>Buat integrasi Gmail</button></form>
+ <form id="email-integration-form" class="email-form"><div class="field-group"><label for="email-provider">Bank pengirim</label><select id="email-provider" name="provider"><option value="bca">BCA (myBCA)</option><option value="mandiri">Mandiri (Livin’)</option></select></div><div class="field-group"><label for="email-account">Rekening di OurWallet</label><select id="email-account" name="accountId" required>${options}</select></div><div class="field-group"><label for="email-mask">Nomor rekening tersamar</label><input id="email-mask" name="accountMask" placeholder="Contoh: 1234****56" required autocomplete="off"><small>BCA: 1234****56 atau 1234xxxx56. Livin’: ****1234.</small></div><div class="field-group"><label for="email-mode">Mode pencatatan</label><select id="email-mode" name="mode"><option value="auto" selected>Otomatis langsung masuk transaksi</option><option value="review">Tinjau semua dahulu</option></select></div><button class="btn btn-soft" ${options?'':'disabled'}>Buat integrasi Gmail</button></form>
  <div id="email-settings-data">${emailSettingsData()}</div></section>`;
 }
 function emailAccountOptions(){
@@ -1183,9 +1185,14 @@ function postedEmailActions(event){
   <button class="btn btn-soft">Simpan aturan dari pengeluaran ini</button>
  </form>`:''}`;
 }
+function pendingReviewIntegrationIds(){
+ return Array.isArray(state.emailReviewIntegrationIds)?state.emailReviewIntegrationIds:(state.emailIntegrations||[]).filter(i=>!i.revoked&&i.active&&i.mode!=='auto').map(i=>i.id);
+}
 function emailImportData(options=emailAccountOptions()){
  const statusNames={review:'Perlu ditinjau',posted:'Tercatat',rejected:'Ditolak',ignored:'Diabaikan'};
- return `<div class="section-title"><h3>Riwayat email</h3><button type="button" class="btn btn-soft" id="email-reload">Muat ulang</button></div><div class="email-summary"><b>${state.emailCounts.review||0} perlu ditinjau</b><span>${state.emailCounts.posted||0} tercatat</span><span>${state.emailCounts.rejected||0} ditolak</span><span>${state.emailCounts.ignored||0} diabaikan</span></div><div class="field-group"><label for="email-status-filter">Tampilkan email</label><select id="email-status-filter">${[['review','Perlu ditinjau'],['posted','Tercatat'],['rejected','Ditolak'],['ignored','Diabaikan'],['','Semua status']].map(([value,label])=>`<option value="${value}" ${state.emailStatusFilter===value?'selected':''}>${label}</option>`).join('')}</select></div><p class="muted-line">Persetujuan akan mengubah saldo. Periksa juga transaksi manual dan Shortcut untuk menghindari catatan ganda. Riwayat menampilkan 50 email per halaman.</p>
+ const reviewIntegrations=pendingReviewIntegrationIds();
+ const reviewCount=state.emailCounts.review||0;
+ return `<div class="section-title"><h3>Riwayat email</h3><div>${reviewCount?`<button type="button" class="btn btn-soft" id="email-approve-all">Catat semua (${reviewCount})</button> `:''}<button type="button" class="btn btn-soft" id="email-reload">Muat ulang</button></div></div>${reviewIntegrations.length?`<div class="tip"><b>${reviewIntegrations.length} integrasi email masih memakai mode tinjau.</b> <button type="button" class="btn btn-soft" id="email-enable-auto">Aktifkan otomatis semua</button></div>`:''}<div class="email-summary"><b>${reviewCount} perlu ditinjau</b><span>${state.emailCounts.posted||0} tercatat</span><span>${state.emailCounts.rejected||0} ditolak</span><span>${state.emailCounts.ignored||0} diabaikan</span></div><div class="field-group"><label for="email-status-filter">Tampilkan email</label><select id="email-status-filter">${[['','Semua status'],['review','Perlu ditinjau'],['posted','Tercatat'],['rejected','Ditolak'],['ignored','Diabaikan']].map(([value,label])=>`<option value="${value}" ${state.emailStatusFilter===value?'selected':''}>${label}</option>`).join('')}</select></div><p class="muted-line">Email yang lolos pemeriksaan dicatat otomatis ke Riwayat Transaksi saat mode otomatis aktif. Antrean tinjauan hanya muncul jika ada data belum lengkap atau potensi catatan ganda. Riwayat menampilkan 50 email per halaman.</p>
  ${state.emailImportError?`<p role="alert">Gagal memuat email. ${esc(state.emailImportError)}</p>`:''}
  ${!state.emailLoaded?(state.emailImportError?'':'<p role="status">Memuat impor email…</p>'):!state.emailImports.length?'<p>Belum ada email pada filter ini.</p>':''}
  ${state.emailImports.map(e=>{const p=e.parsed,canRemember=Boolean(p.ruleMatch),transferRule=p.ruleMatch?.kind==='bank-transfer';return `<details class="email-import"><summary><b>${esc(e.transaction_title||p.title)}</b> · ${(e.transaction_amount??p.amount)?rupiah(e.transaction_amount??p.amount):'Nominal belum terbaca'} · ${esc(statusNames[e.status]||e.status)}</summary><p>${esc(e.account_name||'Rekening tidak tersedia')} · ${esc(p.date||'Tanggal belum terbaca')} · ${esc(p.kind||'Jenis belum terbaca')}${e.transaction_category?' · '+esc(e.transaction_category):''}</p><p class="muted-line">Referensi: ${esc(p.reference||'—')} · Sumber: ${esc(p.mask||'—')}</p>${emailTransferDetails(p)}${!p.date&&p.receivedDate?`<p class="muted-line">Tanggal diterima Gmail (WIB) ${esc(p.receivedDate)}. Cocokkan tanggal transaksi di email sebelum mengisi.</p>`:''}${p.transferPrincipal?`<p class="muted-line">Nominal transfer ${rupiah(p.transferPrincipal)} · ${Number.isSafeInteger(p.transferFee)?'Biaya admin '+rupiah(p.transferFee):'Biaya admin belum terkonfirmasi'}</p>`:''}${e.reason?`<p role="status">${esc(e.reason)}</p>`:''}${e.status==='review'?`<form class="email-review email-form" data-email-approve="${esc(e.id)}" data-transfer-principal="${esc(p.transferPrincipal||'')}" data-transfer-debit="${esc(p.amount||'')}"><div class="field-group"><label>Jenis<select name="type" required><option value="">Pilih jenis</option><option value="expense" ${p.type==='expense'||canRemember?'selected':''}>Pengeluaran</option><option value="income" ${p.type==='income'?'selected':''}>Pemasukan</option><option value="transfer">Transfer antarrekening sendiri</option></select></label></div><div class="field-group"><label>Nominal (rupiah bulat)<input name="amount" type="number" min="1" max="1000000000000" step="1" required value="${esc(p.amount||'')}"></label></div><div class="field-group"><label>Tanggal<input name="date" type="date" required value="${esc(p.date)}"></label></div><div class="field-group"><label>Keterangan<input name="title" maxlength="90" required value="${esc(p.title)}"></label></div><div class="field-group"><label>Kategori (kosongkan untuk otomatis)<input name="category" maxlength="50" list="email-expense-categories"></label>${e.categorySuggestion&&e.categorySuggestion!=='Lainnya'?`<small>Saran dari keterangan email: ${esc(e.categorySuggestion)}</small>`: ''}</div><div class="field-group"><label>Tujuan untuk transfer<select name="toAccountId"><option value="">Pilih jika transfer</option>${options}</select></label></div><button class="btn btn-soft">Setujui dan catat</button>
@@ -1215,6 +1222,19 @@ function bindEmailEvents(){
  const form=$('#email-integration-form');if(form)form.onsubmit=action(async()=>{const d=Object.fromEntries(new FormData(form));const files=await gmailSetupFiles();const result=await request('/email/integrations','POST',d);state.gmailSetup=gmailSetupFor(files,result.token,d.provider);state.emailToken=result.token;if(form.isConnected)form.reset();renderEmailSettingsData();if(await loadEmailSettings())renderEmailSettingsData();});
  const filter=$('#email-status-filter');if(filter)filter.onchange=action(async()=>{await refreshEmailImports({filter:filter.value});});
  const reload=$('#email-reload');if(reload)reload.onclick=action(()=>refreshEmailImports());
+ const approveAll=$('#email-approve-all');if(approveAll)approveAll.onclick=action(async()=>{
+  const result=await request('/email/imports/approve-all','POST',{});
+  await refreshEmailImports();
+  await refresh();
+  toast(result.posted&&result.skipped?`${result.posted} transaksi dicatat, ${result.skipped} masih perlu ditinjau.`:result.posted?`${result.posted} transaksi dicatat ke Riwayat Transaksi.`:'Belum ada antrean yang bisa dicatat otomatis. Periksa nominal, tanggal, atau saldo rekening.');
+ });
+ const enableAuto=$('#email-enable-auto');if(enableAuto)enableAuto.onclick=action(async()=>{
+  for(const id of pendingReviewIntegrationIds())await request('/email/integrations/'+id,'PATCH',{mode:'auto'});
+  const result=state.emailCounts.review?await request('/email/imports/approve-all','POST',{}):{posted:0,skipped:0};
+  await refreshEmailImports();
+  await refresh();
+  toast(result.posted?`Mode otomatis aktif dan ${result.posted} transaksi dicatat.`:'Mode otomatis aktif untuk semua integrasi.');
+ });
  const more=$('#email-more');if(more)more.onclick=action(()=>refreshEmailImports({append:true}));
  for(const [selector,key,message] of [['#gmail-copy-script','script','Script disalin. Tempel di Code.gs.'],['#gmail-copy-manifest','manifest','Manifest disalin. Tempel di appsscript.json.']]){
   const button=$(selector);if(button)button.onclick=()=>{navigator.clipboard.writeText(state.gmailSetup[key]).then(()=>toast(message),()=>toast('Gagal menyalin. Coba tekan lagi.'));};

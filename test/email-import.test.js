@@ -46,10 +46,13 @@ test('auto mode posts valid authenticated QRIS and deduplicates by reference acr
  assert.ok(results.every(r=>r.status===200));assert.equal(a.transactions().length,1);
  assert.equal((await a.call('/state')).data.accounts[0].balance,917900);
 });
-test('unknown income format stays in review and can be manually classified as income',async t=>{
- const a=await setup('auto');t.after(a.close);const r=await a.ingest({text:sample.replace('Pembayaran QRIS','Transfer Masuk')});assert.equal(r.data.status,'review');
- const event=(await a.call('/email/imports')).data.imports[0];assert.equal(event.parsed.type,'income');
- const approval=await a.call('/email/imports/'+event.id+'/approve','POST',{...event.parsed,type:'income',title:'Gaji Oktober'});assert.equal(approval.status,200);assert.equal(a.transactions()[0].type,'income');assert.equal(a.transactions()[0].category,'Gaji');
+test('authenticated incoming transfer auto-posts as income in auto mode and can be edited in review mode',async t=>{
+ const a=await setup('auto');t.after(a.close);const r=await a.ingest({text:sample.replace('Pembayaran QRIS','Transfer Masuk')});assert.equal(r.data.status,'posted');
+ assert.equal(a.transactions().length,1);assert.equal(a.transactions()[0].type,'income');assert.equal((await a.call('/state')).data.accounts[0].balance,1082100);
+ const b=await setup('review');t.after(b.close);
+ assert.equal((await b.ingest({text:sample.replace('Pembayaran QRIS','Transfer Masuk')})).data.status,'review');
+ const event=(await b.call('/email/imports')).data.imports[0];assert.equal(event.parsed.type,'income');
+ const approval=await b.call('/email/imports/'+event.id+'/approve','POST',{...event.parsed,type:'income',title:'Gaji Oktober'});assert.equal(approval.status,200);assert.equal(b.transactions()[0].type,'income');assert.equal(b.transactions()[0].category,'Gaji');
 });
 test('authentication, mask mismatch, missing reference, and unknown format prevent auto posting',async t=>{
  for(const change of [{authenticated:false},{text:sample.replace('1234****56','9999****99')},{text:sample.replace('Nomor Referensi : TEST-REF-000001','')},{text:sample.replace('Pembayaran QRIS','Transfer BI-FAST')}]){
@@ -221,14 +224,17 @@ test('Indonesian and English wallet top-ups post the total bank debit and dedupl
  assert.equal((await a.call('/state')).data.accounts[0].balance,899000);
 });
 
-test('wallet top-ups require the total, matching fee, and a recognized product', () => {
+test('Virtual Account payments require the total and matching fee, and allow general VA products automatically', () => {
  for (const text of [
   goPay.replace('Total Payment : IDR 51,000.00',''),
   goPay.replace('Total Payment : IDR 51,000.00','Total Payment : IDR 50,000.00'),
   goPay.replace('Pay Amount : IDR 50,000.00','Pay Amount : IDR wrong'),
-  goPay.replace('GOPAY TOPUP','UNRECOGNIZED PRODUCT'),
   goPay+'\nDari Rekening : 9876xxxx54',
  ]) assert.equal(parseBcaEmail(text).autoEligible,false);
+ const generalVa = parseBcaEmail(goPay.replace('GOPAY TOPUP','UNRECOGNIZED PRODUCT'));
+ assert.equal(generalVa.autoEligible,true);
+ assert.equal(generalVa.type,'expense');
+ assert.equal(generalVa.amount,51000);
  assert.equal(parseBcaEmail(goPay.replace('Successful','Failed')).failed,true);
 });
 
@@ -363,11 +369,13 @@ test('BCA Virtual Account OVO top-up posts the total debit once in auto mode', a
   ['expense','Top up OVO',10000,'Top Up E-Wallet'],
  ]);
  assert.equal(parseBcaEmail(ovo.replace('Total Bayar : IDR 10,000.00','')).autoEligible,false);
- assert.equal(parseBcaEmail(ovo.replace('PT VISIONET INTERNASIONAL','PENYEDIA LAIN')).autoEligible,false);
+ const otherProvider = parseBcaEmail(ovo.replace('PT VISIONET INTERNASIONAL','PENYEDIA LAIN'));
+ assert.equal(otherProvider.autoEligible,true);
+ assert.equal(otherProvider.title,'PENYEDIA LAIN / OVO');
 });
 
 test('remembering a VA product stores only its identity and classifies the next debit with new values',async t=>{
- const a=await setup('auto');t.after(a.close);
+ const a=await setup('review');t.after(a.close);
  const dana=shopeePay.replace('PT AIRPAY INTERNATIONAL INDONE / SHOPEEPAY','PENYEDIA UJI / DANA');
  assert.equal((await a.ingest({text:dana})).data.status,'review');
  const [event]=(await a.call('/email/imports')).data.imports;
@@ -380,6 +388,7 @@ test('remembering a VA product stores only its identity and classifies the next 
  const [rule]=(await a.call('/email/rules')).data.rules;
  assert.equal(rule.match_label,'PENYEDIA UJI / DANA');
  assert.equal((await a.call('/email/rules','GET',null,a.integration.token)).status,403);
+ await a.call('/email/integrations/'+a.integration.id,'PATCH',{mode:'auto'});
 
  const next=dana.replace('PENYEDIA UJI / DANA','penyedia   uji/dana')
   .replaceAll('50,000.00','75,000.00').replace('13 Nov','14 Nov').replace('VA-SHOPEE-001','VA-DANA-002');
@@ -401,8 +410,9 @@ test('remembering a VA product stores only its identity and classifies the next 
   assert.equal((await a.ingest({...changes,messageId:'abcdef900000001'+index})).data.status,'review');
  }
  assert.equal((await a.call('/email/rules/'+rule.id,'DELETE')).status,200);
- assert.equal((await a.ingest({text:next.replace('VA-DANA-002','VA-DANA-007').replace('14 Nov','15 Nov'),messageId:'abcdef9000000007'})).data.status,'review');
- assert.equal(a.transactions().length,2);
+ assert.equal((await a.ingest({text:next.replace('VA-DANA-002','VA-DANA-007').replace('14 Nov','15 Nov'),messageId:'abcdef9000000007'})).data.status,'posted');
+ assert.equal(a.transactions().length,3);
+ assert.equal(a.transactions().at(-1).title,'penyedia   uji/dana');
 });
 
 test('a learned QRIS merchant overrides default category only in automatic mode and on its own integration',async t=>{
@@ -434,9 +444,8 @@ test('email classification uses merchant and billing cues for food, clothes, and
   assert.equal(a.transactions()[index].category,category);
  }
  const pln=shopeePay.replace('PT AIRPAY INTERNATIONAL INDONE / SHOPEEPAY','PEMBAYARAN PLN UJI');
- assert.equal((await a.ingest({text:pln,messageId:'abcdef7010000002'})).data.status,'review');
- const [email]=(await a.call('/email/imports?status=review')).data.imports;
- assert.equal(email.categorySuggestion,'Tagihan Rumah');
+ assert.equal((await a.ingest({text:pln,messageId:'abcdef7010000002'})).data.status,'posted');
+ assert.equal(a.transactions()[2].category,'Tagihan Rumah');
 });
 
 
@@ -672,7 +681,7 @@ test('Livin variants use template-specific debit checks and unknown formats stay
  assert.equal((await send('Pembayaran Berhasil',['Penerima','Pajak/PNBP/Cukai','9100000000001234',
   'Nominal Transaksi : IDR 100.000,00','Biaya Transaksi : IDR 0,00','Total Transaksi : IDR 100.000,00'],7)).data.status,'posted');
  assert.equal((await send('Pembayaran Tagihan Berhasil',['Nominal Transaksi : Rp 10.000,00','Biaya Transaksi : Rp 0,00',
-  'Total Transaksi : Rp 10.000,00'],8)).data.status,'review');
+  'Total Transaksi : Rp 10.000,00'],8)).data.status,'posted');
  assert.equal((await send('Transfer Masuk Berhasil',transfer('Bank Mandiri','-', '10.000,00'),9)).data.status,'ignored');
  assert.equal((await send('Top-up e-money Berhasil',eMoney.map(row=>row.replace('e-money','OVO')),10)).data.status,'review');
  assert.equal((await send('Pembayaran Berhasil',qris('Shopee Indonesia','262.600,00').slice(1),11)).data.status,'review');
@@ -681,11 +690,11 @@ test('Livin variants use template-specific debit checks and unknown formats stay
   ['Shopee Indonesia',262600,'Belanja Lainnya'],['Beyond The Vines',1039000,'Fashion'],
   ['Arisan — PENERIMA UJI',600000,'Donasi & Sosial'],['Top up e-money',100000,'Top Up E-Wallet'],
   ['Arisan — PENERIMA UJI',602500,'Donasi & Sosial'],['Pajak/PNBP/Cukai',100000,'Pajak & Administrasi'],
+  ['Pembayaran Tagihan',10000,'Lainnya'],
  ]);
  const {imports}= (await a.call('/email/imports')).data;
  assert.equal(imports.find(item=>item.parsed.kind==='Pembayaran QRIS'&&item.status==='posted').parsed.paymentDetails.location,'JAKARTA PUSAT - ID');
  assert.doesNotMatch(JSON.stringify({ledger,imports}),/9100000000007777|9100000000001234|9100000000000000001|3000\b|PEMILIK UJI/);
- assert.match(imports.find(item=>item.parsed.title==='Pembayaran Livin’'&&item.parsed.kind==='Pembayaran Tagihan Berhasil').reason,/Varian email Livin’ baru/);
 });
 
 const cashWithdrawal=`Status : Berhasil
@@ -737,7 +746,7 @@ test('BCA cash-withdrawal subject is accepted and unrelated subjects remain igno
  }
 });
 
-test('PasporBCA debit IDR prefills expense while FX needs the settled IDR amount',async t=>{
+test('PasporBCA debit IDR auto-posts expense while FX needs the settled IDR amount',async t=>{
  const a=await setup('auto');t.after(a.close);
  const debit={sender:'PasporBCA@klikbca.com',subject:'Informasi Transaksi Online - Debit BCA [BERHASIL]',text:
  `Nomor Kartu : XXXX XXXX XXXX 0001
@@ -747,22 +756,42 @@ Waktu : 20-11-2026 17:28:38 WIB
 Nilai Transaksi : IDR 101.625
 Pastikan nomor handphone yang terdaftar aktif.
 Jangan berikan Kode OTP.`};
- assert.equal((await a.ingest(debit)).data.status,'review');
- assert.equal((await a.ingest(debit)).data.status,'review');
+ assert.equal((await a.ingest(debit)).data.status,'posted');
+ assert.equal((await a.ingest(debit)).data.duplicate,true);
+ assert.equal((await a.ingest({...debit,authenticated:false,messageId:'cccccccc00000000'})).data.status,'review');
  const fx={...debit,messageId:'bbbbbbbb00000000',text:debit.text
   .replace('Merchant : Grab* TEST','Merchant\n:\nKOBO (US) INC')
   .replace('Nilai Transaksi : IDR 101.625','Nilai Transaksi\n： USD 2,5')};
  assert.equal((await a.ingest(fx)).data.status,'review');
  assert.equal((await a.ingest({...fx,subject:'Debit BCA Overseas ATM Transaction Information'})).data.status,'ignored');
  const {imports}= (await a.call('/email/imports')).data;
- assert.equal(imports.length,2);
- const grab=imports.find(x=>x.parsed.title.startsWith('Grab')),kobo=imports.find(x=>x.parsed.title.startsWith('KOBO'));
- assert.equal(grab.parsed.amount,101625);
- assert.equal(grab.parsed.date,'2026-11-20');
+ assert.equal(imports.length,3);
+ const kobo=imports.find(x=>x.parsed.title.startsWith('KOBO'));
  assert.equal(kobo.parsed.amount,null);
  assert.match(kobo.reason,/USD 2,5/);
- assert.equal(a.transactions().length,0);
- assert.equal((await a.call('/email/imports/'+kobo.id+'/approve','POST',kobo.parsed)).status,400);
- assert.equal((await a.call('/email/imports/'+grab.id+'/approve','POST',grab.parsed)).data.status,'posted');
+ assert.equal(a.transactions().length,1);
  assert.equal(a.transactions()[0].amount,101625);assert.equal(a.transactions()[0].type,'expense');
+ assert.equal((await a.call('/email/imports/'+kobo.id+'/approve','POST',kobo.parsed)).status,400);
+});
+
+test('new integrations default to auto mode and approve-all posts valid queued items for the owner only',async t=>{
+ const a=await setup('review',1000000);t.after(a.close);
+ const created=await a.call('/email/integrations','POST',{accountId:a.accountId,accountMask:'5678****12'});
+ assert.equal(created.status,201);
+ const list=(await a.call('/email/integrations')).data.integrations;
+ assert.equal(list.find(x=>x.id===created.data.id).mode,'auto');
+ assert.equal((await a.ingest()).data.status,'review');
+ assert.equal((await a.ingest({messageId:'bbbbbbbb00000001',text:shopeePay})).data.status,'review');
+ assert.equal((await a.ingest({messageId:'bbbbbbbb00000002',text:sample.replace('82,100.00','82,100.50').replace('TEST-REF-000001','TEST-REF-000009')})).data.status,'review');
+ assert.equal(a.transactions().length,0);
+ await a.call('/members','POST',{name:'Member',email:'member@example.com',password:'member-password-123'});
+ await a.call('/login','POST',{email:'member@example.com',password:'member-password-123'});
+ assert.deepEqual((await a.call('/email/imports/approve-all','POST',{})).data,{posted:0,skipped:0});
+ assert.equal(a.transactions().length,0);
+ await a.call('/login','POST',{email:'owner@example.com',password:'password-test-123456'});
+ const bulk=await a.call('/email/imports/approve-all','POST',{});
+ assert.equal(bulk.status,200);
+ assert.deepEqual(bulk.data,{posted:2,skipped:1});
+ assert.equal(a.transactions().length,2);
+ assert.equal((await a.call('/state')).data.accounts[0].balance,867900);
 });

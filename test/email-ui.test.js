@@ -13,7 +13,15 @@ test('email import panel escapes imported mail content and render review action 
  const settings=c.ui.emailSettingsPage();
  assert.match(settings,/Lihat antrean peninjauan/);
  assert.match(settings,/Aturan Otomasi/);
+ assert.match(settings,/<option value="auto" selected>/);
  assert.doesNotMatch(settings,/id="email-status-filter"|data-email-approve/);
+ assert.match(html,/id="email-approve-all"/);
+ c.ui.state.emailIntegrations=[{id:'int1',active:1,revoked:0,mode:'review'}];
+ html=c.ui.transactionsPage();
+ assert.match(html,/id="email-enable-auto"/);
+ c.ui.state.emailIntegrations=[{id:'int1',active:1,revoked:0,mode:'auto'}];
+ html=c.ui.transactionsPage();
+ assert.doesNotMatch(html,/id="email-enable-auto"/);
  const entry=c.ui.state.emailImports[0];
  entry.parsed.ruleMatch={kind:'bank-transfer'};
  entry.parsed.date='';
@@ -23,8 +31,10 @@ test('email import panel escapes imported mail content and render review action 
  assert.match(html,/name="date" type="date" required value=""/);
  assert.match(html,/Batas otomatis penerima/);
  Object.assign(entry,{status:'posted',transaction_title:'Kopi',transaction_type:'expense',transaction_category:'Makanan & Minuman',transaction_amount:82100});
+ c.ui.state.emailCounts={review:0,posted:1};
  html=c.ui.transactionsPage();
  assert.doesNotMatch(html,/data-email-approve="test"/);
+ assert.doesNotMatch(html,/id="email-approve-all"/);
  assert.match(html,/data-email-description="test"/);
  assert.match(html,/data-email-posted-rule="test"/);
 });

@@ -72,7 +72,7 @@ const balance=`a.opening_balance+COALESCE((SELECT SUM(CASE WHEN t.type='income' 
 export function makeEmailApi(db,secret){
  let ready;
  async function init(){ready??=(async()=>{
-  await db.exec(`CREATE TABLE IF NOT EXISTS email_integrations (id TEXT PRIMARY KEY,household_id TEXT NOT NULL,user_id TEXT NOT NULL,account_id TEXT NOT NULL,account_mask TEXT NOT NULL,mode TEXT NOT NULL DEFAULT 'review',active INTEGER NOT NULL DEFAULT 1,token_hash TEXT UNIQUE,created_at TEXT NOT NULL,provider TEXT NOT NULL DEFAULT 'bca')`);
+  await db.exec(`CREATE TABLE IF NOT EXISTS email_integrations (id TEXT PRIMARY KEY,household_id TEXT NOT NULL,user_id TEXT NOT NULL,account_id TEXT NOT NULL,account_mask TEXT NOT NULL,mode TEXT NOT NULL DEFAULT 'auto',active INTEGER NOT NULL DEFAULT 1,token_hash TEXT UNIQUE,created_at TEXT NOT NULL,provider TEXT NOT NULL DEFAULT 'bca')`);
   await db.exec(`CREATE TABLE IF NOT EXISTS email_imports (id TEXT PRIMARY KEY,household_id TEXT NOT NULL,integration_id TEXT NOT NULL,user_id TEXT NOT NULL,account_id TEXT NOT NULL,message_key TEXT NOT NULL,dedupe_key TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'review',reason TEXT NOT NULL DEFAULT '',transaction_id TEXT,created_at TEXT NOT NULL,UNIQUE(integration_id,message_key),UNIQUE(household_id,dedupe_key))`);
   async function addColumn(table,column,definition){
    if((await all(db,'PRAGMA table_info('+table+')')).some(item=>item.name===column))return;
@@ -233,7 +233,8 @@ export function makeEmailApi(db,secret){
    if(i.mode==='auto'&&(validRule||(stored.autoEligible&&reasons.length===0))&&JSON.stringify(stored)===JSON.stringify(p)){
     const owner=await one(db,'SELECT id,name FROM users WHERE id=? AND household_id=?',[i.user_id,i.household_id]);
     if(!owner)return bad('Pemilik integrasi tidak tersedia.',409);
-    const values=validRule?{...stored,type:'expense',title:rule.title,category:rule.category}:{...stored,title:emailTitle(stored,i.show_recipient),category:emailExpenseCategory(stored.title,stored)};
+    const autoTitle=emailTitle(stored,i.show_recipient);
+    const values=validRule?{...stored,type:'expense',title:rule.title,category:rule.category}:{...stored,title:autoTitle,category:stored.type==='income'?incomeCategoryFromText(autoTitle):emailExpenseCategory(stored.title,stored)};
     const result=await post(event,values,owner,validRule?rule.id:null,true);
     if(result.ok)return respond(await result.json());
     if(result.status!==409)return result;
@@ -258,15 +259,15 @@ export function makeEmailApi(db,secret){
   }
   if(path==='/api/email/integrations'&&method==='GET')return json({integrations:await all(db,"SELECT e.id,e.account_id,e.account_mask,e.provider,e.mode,e.active,e.show_recipient,e.created_at,a.name AS account_name,(e.token_hash IS NULL) AS revoked,s.last_attempt,s.last_success,s.last_error,s.processed,s.failed,s.backlog,s.unknown_labels FROM email_integrations e LEFT JOIN accounts a ON a.id=e.account_id LEFT JOIN email_sync_state s ON s.integration_id=e.id WHERE e.user_id=? AND e.household_id=? ORDER BY e.created_at DESC",[uid,h])});
   if(path==='/api/email/integrations'&&method==='POST'){
-   const d=await body(request),accountId=trim(d.accountId,80),provider=d.provider??'bca';
+   const d=await body(request),accountId=trim(d.accountId,80),provider=d.provider??'bca',mode=d.mode??'auto';
    if(!['bca','mandiri'].includes(provider))return bad('Pilih bank yang didukung.');
    let mask=maskKey(d.accountMask);
    if(provider==='mandiri'&&/^\*{2,16}\d{4}$/.test(mask))mask='****'+mask.slice(-4);
-   if(!(provider==='mandiri'?/^\*{4}\d{4}$/:/^\d{2,8}\*{2,12}\d{2,6}$/).test(mask)||!['auto','review'].includes(d.mode))return bad('Isi nomor tersamar dari email. BCA: 1234****56. Livin’: ****1234.');
+   if(!(provider==='mandiri'?/^\*{4}\d{4}$/:/^\d{2,8}\*{2,12}\d{2,6}$/).test(mask)||!['auto','review'].includes(mode))return bad('Isi nomor tersamar dari email. BCA: 1234****56. Livin’: ****1234.');
    const account=await one(db,"SELECT id FROM accounts WHERE id=? AND household_id=? AND archived=0 AND kind='Rekening bank'",[accountId,h]);
    if(!account)return bad('Pilih rekening bank aktif.');
    const token='owe_'+Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join(''),eid=crypto.randomUUID();
-   await db.exec('INSERT INTO email_integrations (id,household_id,user_id,account_id,account_mask,mode,token_hash,created_at,provider) VALUES (?,?,?,?,?,?,?,?,?)',[eid,h,uid,accountId,mask,d.mode,await sha(token),now(),provider]);
+   await db.exec('INSERT INTO email_integrations (id,household_id,user_id,account_id,account_mask,mode,token_hash,created_at,provider) VALUES (?,?,?,?,?,?,?,?,?)',[eid,h,uid,accountId,mask,mode,await sha(token),now(),provider]);
    return json({id:eid,token},201);
   }
   const integrationMatch=path.match(/^\/api\/email\/integrations\/([a-f0-9-]+)$/);
@@ -296,7 +297,28 @@ export function makeEmailApi(db,secret){
     if(parsed.ruleMatch)parsed.ruleMatch={kind:parsed.ruleMatch.kind,label:parsed.ruleMatch.label};
     return {...event,parsed,categorySuggestion};
    });
-   return json({counts:Object.fromEntries(counts.map(r=>[r.status,r.count])),imports,hasMore:rows.length>50,nextCursor:last?JSON.stringify([last.created_at,last.id]):null});
+   const reviewIntegrations=await all(db,"SELECT id FROM email_integrations WHERE user_id=? AND household_id=? AND token_hash IS NOT NULL AND active=1 AND mode!='auto'",[uid,h]);
+   return json({counts:Object.fromEntries(counts.map(r=>[r.status,r.count])),imports,reviewIntegrationIds:reviewIntegrations.map(r=>r.id),hasMore:rows.length>50,nextCursor:last?JSON.stringify([last.created_at,last.id]):null});
+  }
+  if(path==='/api/email/imports/approve-all'&&method==='POST'){
+   const pending=await all(db,`SELECT e.*,i.show_recipient FROM email_imports e JOIN email_integrations i ON i.id=e.integration_id
+    WHERE e.user_id=? AND e.household_id=? AND e.status='review' ORDER BY e.created_at ASC,e.id ASC LIMIT 200`,[uid,h]);
+   let posted=0,skipped=0;
+   for(const event of pending){
+    const parsed=JSON.parse(event.payload);
+    const type=parsed.type||(parsed.ruleMatch?'expense':'');
+    const amount=Number(parsed.amount);
+    const date=parsed.date;
+    const matchKey=parsed.ruleMatch?ruleKey(parsed.ruleMatch):'';
+    const rule=matchKey&&type==='expense'?await one(db,'SELECT title,category FROM email_rules WHERE integration_id=? AND kind=? AND match_key=?',
+     [event.integration_id,parsed.ruleMatch.kind,matchKey]):null;
+    const title=rule?rule.title:emailTitle(parsed,event.show_recipient);
+    const category=rule?rule.category:'';
+    if(!['expense','income'].includes(type)||!money(amount)||!validDate(date)||!title){skipped++;continue;}
+    const result=await post(event,{type,amount,date,title,category},user,null,false);
+    if(result.ok)posted++;else skipped++;
+   }
+   return json({posted,skipped});
   }
   const description=path.match(/^\/api\/email\/imports\/([a-f0-9]{64})\/description$/);
   if(description&&['GET','POST'].includes(method)){

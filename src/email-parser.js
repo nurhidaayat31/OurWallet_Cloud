@@ -133,7 +133,8 @@ export function parseBcaEmail(text) {
  const sameRupiah = /^IDR\b/i.test(fields.sourceCurrency || '') && /^IDR\b/i.test(fields.destinationCurrency || '');
  const incoming=/^(?:transfer masuk|dana masuk|incoming transfer|transfer received|penerimaan transfer)\b/i.test(kind);
  const isDomestic = isBankTransfer && !/\b(?:masuk|incoming|received|diterima|terjadwal|scheduled|pending)\b/i.test(kind) && (!hasCurrencyDetails || sameRupiah);
- const amountText = isIdrToMyr || isDomestic ? fields.amount || (sameRupiah ? fields.destinationAmount : '') || '' : isTopUp ? fields.totalPayment || ''
+ const isGeneralPayment = !isQris && !isVirtualAccount && !incoming && /^(?:Pembayaran|Pembelian|Payment|Purchase)\b/i.test(kind) && !hasCurrencyDetails;
+ const amountText = isIdrToMyr || isDomestic ? fields.amount || (sameRupiah ? fields.destinationAmount : '') || '' : isVirtualAccount ? fields.totalPayment || ''
   : fields.totalPayment || fields.totalTransfer || fields.amount || fields.payAmount || '';
  const principal = parseRupiah(amountText);
  const fee = fields.fee && rupiahPrefix.test(fields.fee) ? parseRupiah(fields.fee, true) : null;
@@ -176,7 +177,7 @@ export function parseBcaEmail(text) {
  if (!rupiahPrefix.test(amountText)) reasons.push('Mata uang rupiah belum terkonfirmasi.');
  if (!amount) reasons.push('Nominal belum terbaca dengan pasti.');
  const payAmount = payAmountField(fields.payAmount);
- if (isVirtualAccount && ruleMatch && (
+ if ((isVirtualAccount || isGeneralPayment) && (
   (fields.fee && fee===null) ||
   (fields.payAmount && (payAmount===null || (fee===null ? payAmount>amount : payAmount+fee!==amount)))
  )) {
@@ -193,13 +194,12 @@ export function parseBcaEmail(text) {
  if (!date) reasons.push('Tanggal transaksi belum terbaca dengan pasti.');
  if (!mask) reasons.push('Rekening sumber belum terbaca.');
  if (!reference) reasons.push('Nomor referensi tidak terbaca.');
- if(incoming)reasons.push('Pemasukan dari email perlu dikonfirmasi.');
  const ruleEligible = Boolean(ruleMatch) && reasons.length===0 && rupiahPrefix.test(fields.totalPayment||'') && parseRupiah(fields.totalPayment)===amount;
- if (!incoming && !isDomestic && !isQris && !isTopUp && !isIdrToMyr && !isCashWithdrawal){
-  reasons.push(ruleEligible?'Pilih kategori dan simpan aturan untuk produk ini.':'Format transaksi belum didukung untuk pencatatan otomatis. Pilih jenis transaksi saat meninjau.');
+ if (!incoming && !isDomestic && !isQris && !isVirtualAccount && !isGeneralPayment && !isIdrToMyr && !isCashWithdrawal){
+  reasons.push('Format transaksi belum didukung untuk pencatatan otomatis. Pilih jenis transaksi saat meninjau.');
  }
  return {
-  type: incoming?'income':isQris || isTopUp || isIdrToMyr || isDomestic || isCashWithdrawal ? 'expense' : '',
+  type: incoming?'income':isQris || isVirtualAccount || isGeneralPayment || isIdrToMyr || isDomestic || isCashWithdrawal ? 'expense' : '',
   amount, date, title, mask, reference, kind, status,
   reasons: [...new Set(reasons)],
   ...(ruleEligible ? {ruleMatch} : {}),
@@ -247,11 +247,11 @@ export function parseBcaDebitEmail(text) {
  const amount = readMoney(value);
  if (!card || !merchant || !/^DEBIT ONLINE$/i.test(kind || '') || !date ||
      (!amount && (!foreign || foreign[1] === 'IDR'))) return null;
- const reasons = ['Cocokkan kartu debit berakhiran ' + card[1] + ' dengan rekening yang ditampilkan dan pastikan transaksi belum dicatat.'];
+ const reasons = [];
  if (!amount) reasons.push('Nominal email ' + foreign[0] + '. Isi debit rupiah aktual dari mutasi rekening.');
  return {
   type: 'expense', title: merchant.slice(0, 90), kind: 'DEBIT ONLINE', date, amount,
-  mask: '', reference: '', status: '', reasons, autoEligible: false,
+  mask: '', reference: '', status: '', reasons, autoEligible: Boolean(amount),
   securityMessage: details.some(line => securityPattern.test(line)),
  };
 }
@@ -348,31 +348,35 @@ export function parseLivinEmail(text,subject){
  const reference=!conflicts.has('reference')&&/^[a-z0-9-]{6,100}$/i.test(fields.reference||'')?fields.reference:'';
  const mask=livinMask.test(fields.source||'')?'****'+fields.source.slice(-4):'';
  const heading=isEMoney?livinEMoney:isTopUp?livinTopUp:isTransfer?livinTransfer:isPayment?livinPayment:null;
- if(!heading)reasons.push('Varian email Livin’ baru. Periksa sebelum mencatat.');
- else if(failed||!lines.some(line=>heading.test(line))||!(heading.test(status)||successfulBca(status))){
+ const isSupportedVariant=!heading&&livinCandidate.test(subject);
+ const expectedHeading=heading||(isSupportedVariant?livinCandidate:null);
+ if(!expectedHeading)reasons.push('Varian email Livin’ baru. Periksa sebelum mencatat.');
+ else if(failed||!lines.some(line=>expectedHeading.test(line))||!(expectedHeading.test(status)||successfulBca(status))){
   reasons.push('Status transaksi Livin’ berhasil belum terkonfirmasi.');
  }
  if(isPayment&&fields.qrisRef&&!isQris)reasons.push('Rincian QRIS belum lengkap.');
- if(isTopUp&&!wallet)reasons.push('Penyedia top-up belum dikenali.');
+ if(isEMoney&&!wallet)reasons.push('Penyedia top-up belum dikenali.');
  if(isTransfer&&(!fields.recipient||!fields.recipientBank))reasons.push('Penerima atau bank tujuan transfer belum terbaca.');
  if(!date||!reference||!mask)reasons.push('Tanggal, referensi, atau rekening sumber belum terbaca.');
  const safeLabel=value=>(value||'').replace(/(?:^|\s+)[-–]?\s*[*\d-]{4,}.*$/,'').trim().slice(0,90);
  const recipient=safeLabel(fields.recipient);
- const merchant=isPayment?recipient:'';
+ const productLabel=safeLabel(fields.product);
+ const merchant=isPayment||isSupportedVariant?recipient:'';
  const transferDetails=isTransfer?{
   ...(recipient?{recipient}:{}),
   ...(fields.recipientBank?{recipientBank:safeLabel(fields.recipientBank)}:{}),
   ...(fields.remarks&&!/^[-–—]+$/.test(fields.remarks)?{remarks:fields.remarks.slice(0,100)}:{}),
  }:null;
  const kind=isTopUp?'Top-up Livin’':isQris?'Pembayaran QRIS':isTransfer?'Transfer Livin’':(fields.kind||subject).slice(0,90);
- const title=isTopUp?wallet?'Top up '+wallet:'Top up Livin’':isTransfer?'Transfer Livin’':merchant||'Pembayaran Livin’';
+ const variantTitle=isSupportedVariant?subject.replace(/!$/,'').replace(/\s+berhasil$/i,'').trim():'';
+ const title=(isTopUp?wallet?'Top up '+wallet:productLabel?'Top up '+productLabel:'Top up Livin’':isTransfer?'Transfer Livin’':merchant||productLabel||variantTitle||'Pembayaran Livin’').slice(0,90);
  return {
   type:'expense',amount,date,title,mask,reference,kind,status:status.slice(0,90),reasons,autoEligible:reasons.length===0,failed,
   ...(isTransfer?{transferDetails,transferPrincipal:principal,transferFee:fee}:{}),
   ...(isTransfer&&destinationAccount&&reasons.length===0?{destinationAccount}:{}),
   ...(isQris&&merchant.length>=3&&reasons.length===0?{ruleMatch:{kind:'qris',label:merchant}}:{}),
-  ...(isTopUp||isPayment?{paymentDetails:{
-   ...(wallet?{product:wallet}:{}),...(merchant?{merchant}:{}),...(fields.location?{location:fields.location}:{}),
+  ...(isTopUp||isPayment||isSupportedVariant?{paymentDetails:{
+   ...(wallet||productLabel?{product:wallet||productLabel}:{}),...(merchant?{merchant}:{}),...(fields.location?{location:fields.location}:{}),
    principal,fee,total:total??(amount&&fee!==null?amount:null),
   }}:{}),
  };
