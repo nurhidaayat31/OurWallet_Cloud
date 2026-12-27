@@ -1,0 +1,310 @@
+{
+  "integrations/gmail/appsscript.json": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.9374895,
+    "ast_hash": "a5aefe12f9c963fdfef57988f3c06891",
+    "semantic_hash": "a5aefe12f9c963fdfef57988f3c06891"
+  },
+  "public/app.js": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.9377644,
+    "ast_hash": "aa798962dcbdb468231b166ef62e5823",
+    "semantic_hash": "aa798962dcbdb468231b166ef62e5823"
+  },
+  "public/diagnostik.css": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.9379437,
+    "ast_hash": "1cb41cf669bc9140b0cab87cc6d5166b",
+    "semantic_hash": "1cb41cf669bc9140b0cab87cc6d5166b",
+    "ast_empty": true
+  },
+  "public/diagnostik.js": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.937946,
+    "ast_hash": "f444913995d56d8d6a88926525f34050",
+    "semantic_hash": "f444913995d56d8d6a88926525f34050"
+  },
+  "public/gmail/appsscript.json": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.938074,
+    "ast_hash": "a5aefe12f9c963fdfef57988f3c06891",
+    "semantic_hash": "a5aefe12f9c963fdfef57988f3c06891"
+  },
+  "public/style.css": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.9382126,
+    "ast_hash": "149e6cd56b3adaa5c9c75b4dbba47c4b",
+    "semantic_hash": "149e6cd56b3adaa5c9c75b4dbba47c4b",
+    "ast_empty": true
+  },
+  "src/api.js": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.9382153,
+    "ast_hash": "b462a68bd13669361766ea49ec15dde5",
+    "semantic_hash": "b462a68bd13669361766ea49ec15dde5"
+  },
+  "src/auth.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9383733,
+    "ast_hash": "81f39d1ad484ed9aa5db406f07470ebe",
+    "semantic_hash": "81f39d1ad484ed9aa5db406f07470ebe"
+  },
+  "src/categories.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.938503,
+    "ast_hash": "554ebd5415dde032bfcd504cf702de75",
+    "semantic_hash": "554ebd5415dde032bfcd504cf702de75"
+  },
+  "src/db.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9386265,
+    "ast_hash": "52dd08ba153112463b9c01256c4f99b3",
+    "semantic_hash": "52dd08ba153112463b9c01256c4f99b3"
+  },
+  "src/email-parser.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9387412,
+    "ast_hash": "62fbbca5037aadc733458bc64fc5672b",
+    "semantic_hash": "62fbbca5037aadc733458bc64fc5672b"
+  },
+  "src/email.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.938886,
+    "ast_hash": "7ff34ab189e92f6697664a5c66757e6c",
+    "semantic_hash": "7ff34ab189e92f6697664a5c66757e6c"
+  },
+  "src/google.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9390018,
+    "ast_hash": "5428933ae499c1954552a8d026949cf6",
+    "semantic_hash": "5428933ae499c1954552a8d026949cf6"
+  },
+  "src/households.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9391158,
+    "ast_hash": "7a071ec38c8e21885b7a285363383ceb",
+    "semantic_hash": "7a071ec38c8e21885b7a285363383ceb"
+  },
+  "src/request.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9392445,
+    "ast_hash": "c3ec56ccef2cce6c39c628cda7548502",
+    "semantic_hash": "c3ec56ccef2cce6c39c628cda7548502"
+  },
+  "src/security.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9393644,
+    "ast_hash": "cf5c75fa226af986ac800662af5f82a0",
+    "semantic_hash": "cf5c75fa226af986ac800662af5f82a0"
+  },
+  "src/worker.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9394774,
+    "ast_hash": "6befefd50549cc8931e3be0cb8ecd74c",
+    "semantic_hash": "6befefd50549cc8931e3be0cb8ecd74c"
+  },
+  "test/audit-regressions.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9395926,
+    "ast_hash": "78658490ce393bc30c290f2fe59e6b87",
+    "semantic_hash": "78658490ce393bc30c290f2fe59e6b87"
+  },
+  "test/budget-goals.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9397233,
+    "ast_hash": "46dac72ca59b3bca466ac90c9709b6af",
+    "semantic_hash": "46dac72ca59b3bca466ac90c9709b6af"
+  },
+  "test/budgets-goals.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9398425,
+    "ast_hash": "313ad0d49454fa774740e5ccb7167b8d",
+    "semantic_hash": "313ad0d49454fa774740e5ccb7167b8d"
+  },
+  "test/categorize-api.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9399576,
+    "ast_hash": "ef408b75f9a8e82ca7754a16d24a0ce8",
+    "semantic_hash": "ef408b75f9a8e82ca7754a16d24a0ce8"
+  },
+  "test/cloudflare-auth.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9400892,
+    "ast_hash": "9e8a40dbcde4f376ae499f96449ac2e7",
+    "semantic_hash": "9e8a40dbcde4f376ae499f96449ac2e7"
+  },
+  "test/couple-budget.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9402063,
+    "ast_hash": "0fa7f0d9ecd12f2eb1794b5a39d839e3",
+    "semantic_hash": "0fa7f0d9ecd12f2eb1794b5a39d839e3"
+  },
+  "test/diagnostics-ui.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.94032,
+    "ast_hash": "78f54a87544b87f89acfb5f26d2485cd",
+    "semantic_hash": "78f54a87544b87f89acfb5f26d2485cd"
+  },
+  "test/email-import.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9404323,
+    "ast_hash": "12c831c5e036dbe1b3f32c10085dfb31",
+    "semantic_hash": "12c831c5e036dbe1b3f32c10085dfb31"
+  },
+  "test/email-ui.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.940545,
+    "ast_hash": "d28855f3975664cf4bcbd16d98e9dac6",
+    "semantic_hash": "d28855f3975664cf4bcbd16d98e9dac6"
+  },
+  "test/family-budget.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9406714,
+    "ast_hash": "b50fac84c257918d8f9e058393a682c4",
+    "semantic_hash": "b50fac84c257918d8f9e058393a682c4"
+  },
+  "test/filter-template-ui.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9408023,
+    "ast_hash": "7a4149d01aa52d0f06edb9cb02382270",
+    "semantic_hash": "7a4149d01aa52d0f06edb9cb02382270"
+  },
+  "test/flows.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.940919,
+    "ast_hash": "3b3ff537e0f34a0697c877d8d3833198",
+    "semantic_hash": "3b3ff537e0f34a0697c877d8d3833198"
+  },
+  "test/gmail-bridge.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9410355,
+    "ast_hash": "dbfb69eb133ee9f3c7818f70391ce297",
+    "semantic_hash": "dbfb69eb133ee9f3c7818f70391ce297"
+  },
+  "test/gmail-setup.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9411573,
+    "ast_hash": "dcb72bb7b7299a8354d30110acae2faf",
+    "semantic_hash": "dcb72bb7b7299a8354d30110acae2faf"
+  },
+  "test/legacy-finance.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9412858,
+    "ast_hash": "2de6e1773a1aba6f31a533ecd25ea2f1",
+    "semantic_hash": "2de6e1773a1aba6f31a533ecd25ea2f1"
+  },
+  "test/local-adapter.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9414167,
+    "ast_hash": "fc65d294d70f754d6a38dca80466aa12",
+    "semantic_hash": "fc65d294d70f754d6a38dca80466aa12"
+  },
+  "test/month-history-copy.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9415326,
+    "ast_hash": "0c1793f2d607c7df188cd402000f13fb",
+    "semantic_hash": "0c1793f2d607c7df188cd402000f13fb"
+  },
+  "test/month-navigation.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9416606,
+    "ast_hash": "737f5240aeb1ce6ef1597cf7c120c7de",
+    "semantic_hash": "737f5240aeb1ce6ef1597cf7c120c7de"
+  },
+  "test/multi-family.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9417846,
+    "ast_hash": "eba9e7c73a1f59415d6c39c935c3245e",
+    "semantic_hash": "eba9e7c73a1f59415d6c39c935c3245e"
+  },
+  "test/receipt.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.941906,
+    "ast_hash": "4e4a9ff190dc114846e09742ec285326",
+    "semantic_hash": "4e4a9ff190dc114846e09742ec285326"
+  },
+  "test/security-audit.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9420202,
+    "ast_hash": "179c6cb5f527ecf263b57a664fbaf561",
+    "semantic_hash": "179c6cb5f527ecf263b57a664fbaf561"
+  },
+  "test/shortcut.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9421327,
+    "ast_hash": "b030091dbc570722ce5c1cfe09246912",
+    "semantic_hash": "b030091dbc570722ce5c1cfe09246912"
+  },
+  "test/smart-categories.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9422455,
+    "ast_hash": "88f005674716ad864244ae642cd0ada4",
+    "semantic_hash": "88f005674716ad864244ae642cd0ada4"
+  },
+  "test/startup-ui.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.942357,
+    "ast_hash": "c62f961992abe225562ec3e19f98c594",
+    "semantic_hash": "c62f961992abe225562ec3e19f98c594"
+  },
+  "test/turso.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.94247,
+    "ast_hash": "36d32d8524376103b32d068e1805eeca",
+    "semantic_hash": "36d32d8524376103b32d068e1805eeca"
+  },
+  "test/v2-11-audit-recurring-edit.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.94259,
+    "ast_hash": "3c17f78c5f3df7f376b169c6c35e68b0",
+    "semantic_hash": "3c17f78c5f3df7f376b169c6c35e68b0"
+  },
+  "test/v2-12-dashboard-font-size.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9427066,
+    "ast_hash": "8b65c353ecbe06d2f19c4f09480adacd",
+    "semantic_hash": "8b65c353ecbe06d2f19c4f09480adacd"
+  },
+  "test/v2-13-input-privacy-font.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.942822,
+    "ast_hash": "ee5e7102cef7a860abde819c08691e20",
+    "semantic_hash": "ee5e7102cef7a860abde819c08691e20"
+  },
+  "test/v2-14-mobile-input.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9429355,
+    "ast_hash": "f8cc444edcea2cc86d9174bd3fd885d0",
+    "semantic_hash": "f8cc444edcea2cc86d9174bd3fd885d0"
+  },
+  "test/v2-15-desktop-dashboard-compact.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9430473,
+    "ast_hash": "9ad652f39243094c68fd279f6a8eb0c6",
+    "semantic_hash": "9ad652f39243094c68fd279f6a8eb0c6"
+  },
+  "test/v2-16-desktop-dashboard-and-warning.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9431794,
+    "ast_hash": "f2de032b700f52f47cd44292001d109c",
+    "semantic_hash": "f2de032b700f52f47cd44292001d109c"
+  },
+  "test/wallet-budget-controls.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9433084,
+    "ast_hash": "86a9ca3799fdd069fb135e5f9d0d970c",
+    "semantic_hash": "86a9ca3799fdd069fb135e5f9d0d970c"
+  },
+  "test/worker-cache.test.js": {
+    "mtime": 1797236402.5947456,
+    "seen": 1798196692.9434397,
+    "ast_hash": "b00d50c6541d1c165fe430783ca333de",
+    "semantic_hash": "b00d50c6541d1c165fe430783ca333de"
+  },
+  "package-lock.json": {
+    "mtime": 1797236402.578721,
+    "seen": 1798196692.943562,
+    "ast_hash": "60c1c8b13d0c8a0fa4d761eb3d046315",
+    "semantic_hash": "60c1c8b13d0c8a0fa4d761eb3d046315"
+  }
+}
